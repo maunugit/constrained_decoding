@@ -1,0 +1,32 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Environment variables
+.env
+
+# Experiment logs
+logs/
+
+# Model cache
+models/
+
+# macOS
+.DS_Store
+
+# Tool/agent local state
+AGENTS.md
+.claude/
+
+# Local experiment history
+legacy/
+
+# Test/cache directories
+.pytest_cache/

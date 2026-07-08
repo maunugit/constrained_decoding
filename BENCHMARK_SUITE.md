@@ -1,0 +1,362 @@
+# Benchmark Suite Specification
+
+## Purpose
+
+This benchmark suite evaluates how hard-constrained decoding affects transformer-based agents in deterministic text environments.
+
+The benchmark is designed to separate four concepts that are often blurred together:
+
+1. **Parseability**
+   Whether the model output can be interpreted as an action string.
+2. **Legality**
+   Whether the interpreted action is valid in the current environment state.
+3. **Task success**
+   Whether the agent reaches the puzzle goal within the step budget.
+4. **Decision quality**
+   Whether legal actions efficiently move the agent toward the goal.
+
+The core thesis claim should not depend on a single puzzle. The suite therefore uses a small family of related deterministic puzzles whose structure varies in controlled ways.
+
+## Benchmark Requirements
+
+Every benchmark puzzle must satisfy these requirements:
+
+1. The environment is deterministic. Given the same state and action, the resulting transition is always identical.
+2. The legal action set is explicit and computable from the current state.
+3. The observation provides all information needed to solve the task. Solutions must not require hidden state, random events, or outside world knowledge.
+4. A known optimal solution exists and is exposed through `Puzzle.optimal_sequence`.
+5. The BFS solver must be able to compute distance-to-goal and an optimal policy from every reachable state.
+6. Legal but suboptimal actions must exist in the medium and hard puzzles.
+7. At least one task family must have both flat and parameterized action variants with the same underlying state-transition structure.
+8. The suite must include tasks that are simple enough for a small local model to solve and tasks that expose the limits of legality-only constraints.
+
+The evaluation pipeline, not the environment alone, distinguishes non-parseable outputs, parseable-but-illegal actions, legal-but-suboptimal actions, and successful behavior.
+
+## Action Representations
+
+The final benchmark uses two action representations.
+
+### Flat Actions
+
+Flat actions are single strings with underscores.
+
+Examples:
+
+```text
+move_north
+take_key
+use_key
+open_chest
+```
+
+Flat actions are primarily used with `Choice(valid_actions)` constraints.
+
+### Parameterized Actions
+
+Parameterized actions use the canonical format implemented in `environment/action_format.py`.
+
+Allowed forms:
+
+```text
+verb
+verb object
+verb object on target
+```
+
+Examples:
+
+```text
+look
+move north
+take key
+use key on door
+open chest
+```
+
+Parameterized actions are used to compare exact enumeration constraints against regex-style structural constraints.
+
+## Difficulty Dimensions
+
+Puzzle difficulty is defined structurally, not by story flavor.
+
+The benchmark varies these dimensions:
+
+| Dimension | Meaning |
+| --- | --- |
+| Optimal path length | Number of actions in the shortest solution |
+| Branching factor | Number of legal actions available per state |
+| Dependency depth | Number of prerequisite actions before the goal can be reached |
+| Distractor actions | Legal actions that do not help solve the puzzle |
+| Dead ends | Paths that are legal but require returning |
+| Backtracking | Whether the optimal solution requires returning to a previous area |
+| Action representation | Flat vs parameterized action strings |
+
+The suite should avoid puzzles where all agents always succeed or always fail, except for explicit sanity checks and stress tests.
+
+## Core Benchmark Suite
+
+The final thesis benchmark should contain six core puzzles: three task families, each implemented in flat and parameterized form.
+
+### 1. Easy Linear
+
+Names:
+
+```text
+easy_linear_flat
+easy_linear_param
+```
+
+Purpose:
+
+This is the sanity-check task. It verifies that the model, prompt, environment, game loop, constraints, logging, and analysis pipeline work end to end.
+
+Structure:
+
+| Property | Target |
+| --- | --- |
+| Rooms | 3 |
+| Optimal path length | 5-6 actions |
+| Dependency depth | 1 required item or unlock |
+| Branching | Low |
+| Distractors | 0-1 |
+| Backtracking | No |
+| Expected result | Most reasonable agents should solve it |
+
+Recommended task pattern:
+
+```text
+start room -> middle room -> goal room
+take key -> move -> unlock/open container -> take treasure
+```
+
+This family is implemented as `easy_linear_flat` and `easy_linear_param`.
+
+### 2. Medium Branching
+
+Names:
+
+```text
+medium_branching_flat
+medium_branching_param
+```
+
+Purpose:
+
+This task tests whether constrained decoding improves legality while still leaving meaningful legal decision-making. The agent must choose between useful actions and legal distractors.
+
+Structure:
+
+| Property | Target |
+| --- | --- |
+| Rooms | 5 |
+| Optimal path length | 6-8 actions |
+| Dependency depth | 1-2 required interactions |
+| Branching | Medium |
+| Distractors | 2-3 |
+| Dead ends | 1 |
+| Backtracking | Not required on the optimal path |
+| Expected result | Small models should sometimes solve it, but suboptimal legal actions should be common |
+
+Recommended task pattern:
+
+```text
+start room has two or three exits
+one side path is a dead end or distractor room
+main path contains required item
+goal room requires using the item before taking the goal object
+```
+
+This family is implemented as `medium_branching_flat` and `medium_branching_param`.
+
+### 3. Medium Backtracking
+
+Names:
+
+```text
+medium_backtracking_flat
+medium_backtracking_param
+```
+
+Purpose:
+
+This is the most important core task family. It tests whether agents can select legal actions that support a short multi-step plan. The required item is in a side branch, and the agent must return to the main path before progressing.
+
+Structure:
+
+| Property | Target |
+| --- | --- |
+| Rooms | 5-6 |
+| Optimal path length | 8-10 actions |
+| Dependency depth | 2 required interactions |
+| Branching | Medium |
+| Distractors | 2-4 |
+| Dead ends | 1-2 |
+| Backtracking | Required |
+| Expected result | This should be the main discriminative puzzle for 7B-scale models |
+
+Recommended task pattern:
+
+```text
+start room branches to required key room and progress room
+agent must visit key room, take key, return to start or hub
+agent then unlocks a door or case in the progress branch
+agent performs one final interaction before taking the goal object
+```
+
+This family is implemented as `medium_backtracking_flat` and `medium_backtracking_param`.
+
+## Stress Test Puzzle
+
+The suite should also retain one hard stress-test puzzle.
+
+Name:
+
+```text
+hard_planning_flat
+```
+
+Optional future name if a parameterized version is added:
+
+```text
+hard_planning_param
+```
+
+Purpose:
+
+The stress test demonstrates the boundary of hard-constrained decoding. It is expected to expose cases where constrained decoding removes invalid actions but does not solve the underlying planning problem.
+
+Structure:
+
+| Property | Target |
+| --- | --- |
+| Rooms | 7-9 |
+| Optimal path length | 11-14 actions |
+| Dependency depth | 3 or more required interactions |
+| Branching | Medium-high |
+| Distractors | 4 or more |
+| Backtracking | Required |
+| Expected result | Small models may fail consistently |
+
+The stress test is implemented as `hard_planning_flat`. It should not be the main evidence for success-rate comparisons unless larger models can solve it at nonzero rates.
+
+## Legacy and Pilot Puzzles
+
+The original pilot puzzles are archived under `legacy/puzzles/`. They are preserved for comparison but are no longer part of the active experiment registry.
+
+| Legacy puzzle | Historical role |
+| --- | --- |
+| `treasure_hunt` | Pilot easy baseline |
+| `labyrinth` | Pilot medium branching flat puzzle |
+| `labyrinth_param` | Pilot medium branching parameterized puzzle |
+| `mansion_param` | Pilot medium backtracking parameterized puzzle |
+| `tower` | Pilot hard stress-test puzzle |
+
+The active experiment runner uses the standardized benchmark names only.
+
+## Required Tests
+
+Each final benchmark puzzle must have tests for:
+
+1. Initial state
+2. Observation contents
+3. Legal actions in representative states
+4. Invalid action rejection
+5. State immutability and deterministic transitions
+6. Full optimal sequence solves the puzzle
+7. Optimal sequence length matches the declared difficulty target
+8. Distractor actions are legal but non-goal-progressing
+9. Locked or gated goal actions are unavailable before prerequisites
+10. Solver distance from initial state equals the optimal sequence length
+11. Solver policy reaches the goal
+
+For matched flat and parameterized variants, tests must also verify:
+
+1. Both variants have the same room graph.
+2. Both variants have the same optimal path length.
+3. Both variants have equivalent prerequisite structure.
+4. Parameterized variants contain no underscore-style action strings.
+
+## Required Logged Metadata
+
+Experiment logs should include enough metadata to reproduce and interpret results.
+
+At minimum, each log should contain:
+
+1. Puzzle name
+2. Puzzle family or benchmark role
+3. Action representation
+4. Constraint type
+5. Model repository or model identifier
+6. Model file or quantization where applicable
+7. Context length
+8. Episode count
+9. Maximum step budget
+10. Timestamp
+
+For rented GPU or non-local runs, logs should also record the hardware class and backend when practical.
+
+## Primary Metrics
+
+The main thesis metrics are:
+
+1. Non-parseable output rate
+2. Illegal action rate
+3. Task success rate
+
+These correspond directly to the thesis research question.
+
+## Secondary Metrics
+
+The secondary metrics are:
+
+1. Steps to completion
+2. Average reward
+3. Regret relative to the BFS optimal policy
+4. Progress rate
+5. First mistake step
+6. Recovery after mistakes
+7. Action entropy
+8. Loop frequency
+9. Unique trajectory count
+
+These metrics support the analysis of decision quality. They should be interpreted as task-grounded behavior measures, not as broad measures of general intelligence.
+
+## Experimental Use
+
+The recommended experiment sequence is:
+
+1. Run pilot episodes on every final puzzle with the 7B local model.
+2. Check for ceiling effects where all agents solve perfectly.
+3. Check for floor effects where no agent ever makes meaningful progress.
+4. Adjust only puzzle calibration, not the evaluation metrics, if a core puzzle is unusable.
+5. Lock the benchmark suite before collecting final thesis results.
+6. Run final experiments with a fixed episode count, fixed step budget, fixed model configuration, and fixed prompt.
+7. Optionally repeat the same benchmark on a larger rented-GPU model as a model-capability extension.
+
+The active experiment conditions are:
+
+```text
+unconstrained
+choice
+regex
+```
+
+The core comparison must always be within the same model and puzzle:
+
+```text
+same model + same prompt + same puzzle + same step budget
+only decoding condition changes
+```
+
+## Acceptance Criteria for the Final Suite
+
+The benchmark suite is ready for thesis experiments when:
+
+1. All final puzzles satisfy the `Puzzle` interface.
+2. Every final puzzle has passing unit tests.
+3. The BFS solver works for every final puzzle.
+4. `run_experiment.py --puzzle all` can run the final suite.
+5. `analyze.py` can analyze logs from every final puzzle.
+6. Each core task family has both flat and parameterized variants.
+7. Pilot results show at least one core puzzle that is neither trivial nor impossible for the 7B model.
+8. Legacy or pilot puzzles are clearly labeled and do not obscure the thesis-facing benchmark set.

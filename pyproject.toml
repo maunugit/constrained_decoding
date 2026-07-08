@@ -1,0 +1,24 @@
+[project]
+name = "constrained-agents"
+version = "0.1.0"
+description = "Constrained action generation in deterministic environments"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "outlines",
+    "transformers",
+    "torch",
+    "accelerate",
+    "anthropic",
+    "pydantic",
+    "python-dotenv",
+    "llama-cpp-python>=0.3.16",
+    "numba>=0.64.0",
+    "matplotlib>=3.10.8",
+    "llguidance>=1.6.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+]
