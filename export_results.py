@@ -1,9 +1,10 @@
 """Export experiment JSON logs to thesis-friendly CSV and Markdown tables.
 
 Usage:
-    uv run python export_results.py --all
+    uv run python export_results.py --manifest artifacts/final/run_manifest_xxx.json
     uv run python export_results.py logs/experiment_medium_backtracking_param_*.json
     uv run python export_results.py --latest --format markdown
+    uv run python export_results.py --all  # exploratory only
 """
 
 import argparse
@@ -25,19 +26,38 @@ from analyze import (
     solver_condition_summary,
 )
 from config import LOG_DIR
+from experiment_provenance import (
+    relative_artifact_path,
+    sha256_file,
+    utc_iso,
+    utc_now,
+    write_json,
+)
+from log_selection import (
+    latest_experiment_log,
+    manifest_log_paths,
+    validate_publication_log,
+)
 
 
 FULL_COLUMNS = [
     "log_file",
+    "log_schema_version",
+    "run_id",
     "timestamp",
+    "timestamp_utc",
     "experiment_kind",
     "puzzle_name",
     "benchmark_family",
     "benchmark_role",
     "action_representation",
     "top_level_constraint_type",
+    "constraint_design",
     "agent_type",
     "condition_constraint_type",
+    "condition_constraint_scope",
+    "guarantees_exact_parseability",
+    "guarantees_state_legality",
     "model_provider",
     "model",
     "model_repo",
@@ -48,34 +68,65 @@ FULL_COLUMNS = [
     "uses_prompt",
     "prompt_version",
     "parser_version",
+    "parser_scope",
+    "action_space",
+    "output_taxonomy",
+    "generation_version",
+    "temperature",
+    "max_tokens",
+    "top_p",
+    "top_k",
+    "min_p",
+    "typical_p",
     "history_window",
     "episodes",
     "max_steps",
     "successes",
     "success_rate",
+    "exact_action_rate",
+    "parseable_action_rate",
+    "parser_recovery_rate",
     "parse_failure_rate",
     "illegal_action_rate",
+    "legal_action_rate",
     "avg_steps",
     "avg_steps_to_completion",
     "avg_reward",
     "optimal_rate",
-    "avg_efficiency",
-    "avg_wasted_actions",
+    "avg_success_efficiency",
+    "success_weighted_efficiency",
+    "avg_excess_steps_on_success",
     "avg_total_regret",
     "avg_progress_rate",
-    "avg_first_mistake",
+    "avg_final_distance",
+    "avg_best_distance",
+    "avg_final_distance_reduction",
+    "avg_best_distance_reduction",
+    "avg_first_suboptimal_step",
     "perfect_episodes",
     "avg_recovery_steps",
     "total_unrecovered_errors",
     "total_errors",
-    "loop_rate",
-    "total_loops_detected",
-    "total_wasted_loop_steps",
-    "unique_trajectories",
-    "deterministic",
-    "avg_action_entropy",
+    "state_attempt_loop_rate",
+    "total_loop_intervals",
+    "repeated_state_attempt_steps",
+    "repeated_state_attempt_step_rate",
+    "unique_attempt_trajectories",
+    "all_attempt_trajectories_identical",
+    "avg_attempt_entropy",
+    "model_seed",
+    "condition_episode_seeds",
     "random_seed",
+    "random_episode_seeds",
+    "seed_design",
     "hardware_note",
+    "git_commit",
+    "git_dirty",
+    "dependency_lock_sha256",
+    "model_requested_revision",
+    "model_resolved_revision",
+    "model_sha256",
+    "puzzle_fingerprint_sha256",
 ]
 
 MARKDOWN_COLUMNS = [
@@ -85,15 +136,21 @@ MARKDOWN_COLUMNS = [
     "model",
     "episodes",
     "success_rate",
+    "exact_action_rate",
+    "parseable_action_rate",
     "parse_failure_rate",
     "illegal_action_rate",
+    "legal_action_rate",
     "avg_steps",
     "avg_reward",
     "optimal_rate",
-    "avg_efficiency",
+    "avg_success_efficiency",
+    "success_weighted_efficiency",
     "avg_total_regret",
     "avg_progress_rate",
-    "loop_rate",
+    "avg_final_distance",
+    "avg_best_distance",
+    "state_attempt_loop_rate",
 ]
 
 
@@ -103,15 +160,42 @@ def load_log(path: Path) -> dict:
 
 
 def latest_log() -> Path:
-    logs = sorted(LOG_DIR.glob("experiment_*.json"))
-    if not logs:
+    try:
+        return latest_experiment_log(LOG_DIR)
+    except FileNotFoundError:
         raise SystemExit("No experiment logs found in logs/")
-    return logs[-1]
 
 
-def selected_logs(args: argparse.Namespace) -> list[Path]:
-    if args.all:
-        logs = sorted(LOG_DIR.glob("experiment_*.json"))
+def selected_logs(args: argparse.Namespace) -> tuple[list[Path], dict | None]:
+    selectors = sum(bool(value) for value in (
+        args.manifest,
+        args.all,
+        args.latest,
+        args.log_files,
+    ))
+    if selectors == 0:
+        raise SystemExit(
+            "Select logs explicitly. Use --manifest for final thesis exports, "
+            "or --latest/--all/a log path for exploratory exports."
+        )
+    if selectors > 1:
+        raise SystemExit(
+            "Use exactly one selector: --manifest, --latest, --all, or log paths."
+        )
+
+    manifest = None
+    if args.manifest:
+        manifest, logs = manifest_log_paths(args.manifest)
+        for path in logs:
+            validate_publication_log(load_log(path), manifest)
+    elif args.all:
+        print(
+            "Warning: --all is exploratory and may mix pilots, duplicate runs, "
+            "models, and baselines. Do not use it for final thesis tables; use "
+            "--manifest.",
+            file=sys.stderr,
+        )
+        logs = sorted(LOG_DIR.rglob("experiment_*.json"))
     elif args.latest:
         logs = [latest_log()]
     elif args.log_files:
@@ -128,7 +212,7 @@ def selected_logs(args: argparse.Namespace) -> list[Path]:
         print(f"Warning: skipped missing log file: {path}", file=sys.stderr)
     if not existing:
         raise SystemExit("No existing log files selected.")
-    return existing
+    return existing, manifest
 
 
 def value_from(condition: dict, log_data: dict, key: str, default: Any = None) -> Any:
@@ -141,25 +225,37 @@ def rows_from_log(path: Path, log_data: dict) -> list[dict]:
     rows = []
 
     for condition in log_data["results"]:
-        pm = primary_metrics(condition)
+        pm = primary_metrics(condition, puzzle.get_action_space())
         dq = decision_quality_summary(condition, optimal_sequence)
         sm = solver_condition_summary(condition, puzzle, solver)
         loops = loop_summary(condition)
         det = check_determinism(condition)
         summary = condition.get("summary", {})
         hardware = log_data.get("hardware", {})
+        generation = value_from(condition, log_data, "generation", {}) or {}
 
         row = {
             "log_file": str(path),
+            "log_schema_version": log_data.get("log_schema_version"),
+            "run_id": log_data.get("run_id"),
             "timestamp": log_data.get("timestamp"),
+            "timestamp_utc": log_data.get("timestamp_utc"),
             "experiment_kind": log_data.get("experiment_kind", "local_comparison"),
             "puzzle_name": value_from(condition, log_data, "puzzle_name"),
             "benchmark_family": value_from(condition, log_data, "benchmark_family"),
             "benchmark_role": value_from(condition, log_data, "benchmark_role"),
             "action_representation": value_from(condition, log_data, "action_representation"),
             "top_level_constraint_type": log_data.get("constraint_type"),
+            "constraint_design": log_data.get("constraint_design"),
             "agent_type": condition.get("agent_type"),
             "condition_constraint_type": condition.get("constraint_type"),
+            "condition_constraint_scope": condition.get("constraint_scope"),
+            "guarantees_exact_parseability": condition.get(
+                "guarantees_exact_parseability"
+            ),
+            "guarantees_state_legality": condition.get(
+                "guarantees_state_legality"
+            ),
             "model_provider": value_from(condition, log_data, "model_provider"),
             "model": value_from(condition, log_data, "model"),
             "model_repo": value_from(condition, log_data, "model_repo"),
@@ -170,34 +266,73 @@ def rows_from_log(path: Path, log_data: dict) -> list[dict]:
             "uses_prompt": value_from(condition, log_data, "uses_prompt"),
             "prompt_version": log_data.get("prompt_version"),
             "parser_version": log_data.get("parser_version"),
+            "parser_scope": log_data.get("parser_scope"),
+            "action_space": log_data.get("action_space"),
+            "output_taxonomy": log_data.get("output_taxonomy"),
+            "generation_version": generation.get("version"),
+            "temperature": generation.get("temperature"),
+            "max_tokens": generation.get("max_tokens"),
+            "top_p": generation.get("top_p"),
+            "top_k": generation.get("top_k"),
+            "min_p": generation.get("min_p"),
+            "typical_p": generation.get("typical_p"),
             "history_window": log_data.get("history_window"),
             "episodes": pm["episodes"],
             "max_steps": value_from(condition, log_data, "max_steps"),
             "successes": sum(1 for episode in condition["episodes"] if episode["success"]),
             "success_rate": pm["success_rate"],
+            "exact_action_rate": pm["exact_action_rate"],
+            "parseable_action_rate": pm["parseable_action_rate"],
+            "parser_recovery_rate": pm["parser_recovery_rate"],
             "parse_failure_rate": pm["parse_failure_rate"],
             "illegal_action_rate": pm["illegal_action_rate"],
+            "legal_action_rate": pm["legal_action_rate"],
             "avg_steps": summary.get("avg_steps"),
             "avg_steps_to_completion": summary.get("avg_steps_to_completion"),
             "avg_reward": summary.get("avg_reward"),
             "optimal_rate": dq.get("optimal_rate"),
-            "avg_efficiency": dq.get("avg_efficiency"),
-            "avg_wasted_actions": dq.get("avg_wasted_actions"),
+            "avg_success_efficiency": dq.get("avg_success_efficiency"),
+            "success_weighted_efficiency": dq.get("success_weighted_efficiency"),
+            "avg_excess_steps_on_success": dq.get("avg_excess_steps_on_success"),
             "avg_total_regret": sm.get("avg_total_regret"),
             "avg_progress_rate": sm.get("avg_progress_rate"),
-            "avg_first_mistake": sm.get("avg_first_mistake"),
+            "avg_final_distance": sm.get("avg_final_distance"),
+            "avg_best_distance": sm.get("avg_best_distance"),
+            "avg_final_distance_reduction": sm.get("avg_final_distance_reduction"),
+            "avg_best_distance_reduction": sm.get("avg_best_distance_reduction"),
+            "avg_first_suboptimal_step": sm.get("avg_first_suboptimal_step"),
             "perfect_episodes": sm.get("perfect_episodes"),
             "avg_recovery_steps": sm.get("avg_recovery_steps"),
             "total_unrecovered_errors": sm.get("total_unrecovered_errors"),
             "total_errors": sm.get("total_errors"),
-            "loop_rate": loops.get("loop_rate"),
-            "total_loops_detected": loops.get("total_loops_detected"),
-            "total_wasted_loop_steps": loops.get("total_wasted_steps"),
-            "unique_trajectories": det.get("unique_trajectories"),
-            "deterministic": det.get("is_deterministic"),
-            "avg_action_entropy": sm.get("avg_action_entropy"),
+            "state_attempt_loop_rate": loops.get("state_attempt_loop_rate"),
+            "total_loop_intervals": loops.get("total_loop_intervals"),
+            "repeated_state_attempt_steps": loops.get("repeated_state_attempt_steps"),
+            "repeated_state_attempt_step_rate": loops.get("repeated_state_attempt_step_rate"),
+            "unique_attempt_trajectories": det.get("unique_attempt_trajectories"),
+            "all_attempt_trajectories_identical": det.get("all_attempt_trajectories_identical"),
+            "avg_attempt_entropy": sm.get("avg_attempt_entropy"),
+            "model_seed": log_data.get("model_seed"),
+            "condition_episode_seeds": condition.get("episode_seeds"),
             "random_seed": log_data.get("random_seed"),
+            "random_episode_seeds": log_data.get("random_episode_seeds"),
+            "seed_design": log_data.get("seed_design"),
             "hardware_note": hardware.get("note") if isinstance(hardware, dict) else None,
+            "git_commit": (log_data.get("provenance") or {}).get("git", {}).get("commit"),
+            "git_dirty": (log_data.get("provenance") or {}).get("git", {}).get("dirty"),
+            "dependency_lock_sha256": (
+                (log_data.get("provenance") or {})
+                .get("dependency_lock", {})
+                .get("sha256")
+            ),
+            "model_requested_revision": (
+                (log_data.get("model_artifact") or {}).get("requested_revision")
+            ),
+            "model_resolved_revision": (
+                (log_data.get("model_artifact") or {}).get("resolved_revision")
+            ),
+            "model_sha256": (log_data.get("model_artifact") or {}).get("sha256"),
+            "puzzle_fingerprint_sha256": log_data.get("puzzle_fingerprint_sha256"),
         }
         rows.append(row)
 
@@ -219,9 +354,19 @@ def format_markdown_cell(column: str, value: Any) -> str:
         return ""
     if column.endswith("_rate") and isinstance(value, float):
         return f"{value:.0%}"
-    if column in {"avg_efficiency", "avg_progress_rate"} and isinstance(value, float):
+    if column in {
+        "avg_success_efficiency",
+        "success_weighted_efficiency",
+        "avg_progress_rate",
+    } and isinstance(value, float):
         return f"{value:.2f}"
-    if column in {"avg_steps", "avg_reward", "avg_total_regret"} and isinstance(value, float):
+    if column in {
+        "avg_steps",
+        "avg_reward",
+        "avg_total_regret",
+        "avg_final_distance",
+        "avg_best_distance",
+    } and isinstance(value, float):
         return f"{value:.1f}"
     text = format_cell(value)
     return text.replace("|", "\\|")
@@ -249,6 +394,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("log_files", nargs="*", help="Experiment JSON logs or glob patterns")
     parser.add_argument("--all", action="store_true", help="Export all logs in logs/")
     parser.add_argument("--latest", action="store_true", help="Export only the latest experiment log")
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        help="Export exactly the checksum-verified logs selected by a run manifest",
+    )
     parser.add_argument("--format", choices=["csv", "markdown", "both"], default="both")
     parser.add_argument("--output-dir", type=Path, default=LOG_DIR / "exports")
     parser.add_argument("--stem", type=str, default=None, help="Output filename stem")
@@ -257,7 +407,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    log_paths = selected_logs(args)
+    log_paths, source_manifest = selected_logs(args)
     rows = []
     for path in log_paths:
         rows.extend(rows_from_log(path, load_log(path)))
@@ -274,6 +424,37 @@ def main() -> None:
         md_path = args.output_dir / f"{stem}.md"
         write_markdown(rows, md_path)
         outputs.append(md_path)
+
+    export_manifest_path = args.output_dir / f"{stem}_export_manifest.json"
+    export_manifest = {
+        "schema_version": "result_export_manifest_v1",
+        "created_at_utc": utc_iso(utc_now()),
+        "selection_mode": "run_manifest" if source_manifest else "exploratory",
+        "source_run_manifest": (
+            relative_artifact_path(args.manifest, export_manifest_path)
+            if args.manifest
+            else None
+        ),
+        "source_run_manifest_sha256": (
+            sha256_file(args.manifest) if args.manifest else None
+        ),
+        "source_logs": [
+            {
+                "path": relative_artifact_path(path, export_manifest_path),
+                "sha256": sha256_file(path),
+            }
+            for path in log_paths
+        ],
+        "outputs": [
+            {
+                "path": relative_artifact_path(path, export_manifest_path),
+                "sha256": sha256_file(path),
+            }
+            for path in outputs
+        ],
+    }
+    write_json(export_manifest_path, export_manifest)
+    outputs.append(export_manifest_path)
 
     print(f"Exported {len(rows)} condition rows from {len(log_paths)} log file(s).")
     for path in outputs:

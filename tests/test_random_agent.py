@@ -20,3 +20,15 @@ def test_random_agent_is_reproducible_with_seed():
     outputs_b = [agent_b.act("obs", actions).parsed_action for _ in range(10)]
 
     assert outputs_a == outputs_b
+
+
+def test_random_agent_can_reset_to_an_episode_seed():
+    actions = ["look", "move north", "take key"]
+    agent = RandomAgent()
+
+    agent.reset(seed=456)
+    first = [agent.act("obs", actions).parsed_action for _ in range(5)]
+    agent.reset(seed=456)
+    repeated = [agent.act("obs", actions).parsed_action for _ in range(5)]
+
+    assert first == repeated

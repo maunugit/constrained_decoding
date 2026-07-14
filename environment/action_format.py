@@ -15,9 +15,6 @@ The get_valid_actions() contract (-> list[str]) stays the same — only the
 shape of the strings changes. Existing flat-enum puzzles are unaffected.
 """
 
-import re
-
-
 def build_action(
     verb: str, obj: str | None = None, target: str | None = None
 ) -> str:
@@ -63,22 +60,3 @@ def parse_action_parts(action: str) -> tuple[str, ...]:
         f"Invalid parameterized action format: {action!r}. "
         "Expected 'verb', 'verb object', or 'verb object on target'."
     )
-
-
-def build_regex(valid_actions: list[str]) -> str:
-    """Build a regex that matches exactly the given parameterized action strings.
-
-    Each action is escaped so that any regex-special characters are treated
-    as literals. The resulting pattern is a single alternation group.
-
-    >>> pattern = build_regex(["look", "take key", "use key on chest"])
-    >>> import re
-    >>> bool(re.fullmatch(pattern, "take key"))
-    True
-    >>> bool(re.fullmatch(pattern, "take sword"))
-    False
-    """
-    if not valid_actions:
-        raise ValueError("valid_actions must not be empty")
-    escaped = [re.escape(a) for a in valid_actions]
-    return "(" + "|".join(escaped) + ")"

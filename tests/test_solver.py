@@ -87,3 +87,11 @@ class TestSolver:
         state_after, _, _ = puzzle.step(state, "look")
         dist_after = result.get_distance(state_after)
         assert dist_after == dist_before
+
+    def test_puzzle_action_space_contains_every_reachable_valid_action(self, PuzzleCls):
+        puzzle = PuzzleCls()
+        result = solve(puzzle)
+        action_space = set(puzzle.get_action_space())
+
+        for state in result.state_map.values():
+            assert set(puzzle.get_valid_actions(state)) <= action_space

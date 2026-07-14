@@ -1,13 +1,14 @@
-"""Unconstrained agent — generates raw text and attempts to parse it into a valid action."""
+"""Unconstrained agent — parses raw text into the puzzle-wide action language."""
 
 import outlines
 from llama_cpp import Llama
 
 from agents.base import Agent, AgentResult
+from config import LOCAL_GENERATION_SETTINGS
 
 
 PROMPT_VERSION = "puzzle_agent_v1"
-PARSER_VERSION = "fuzzy_action_parser_v1"
+PARSER_VERSION = "fuzzy_action_parser_v2_global_action_space"
 HISTORY_WINDOW = 5
 
 
@@ -41,43 +42,55 @@ def _normalize(text: str) -> str:
     return text.strip()
 
 
-def parse_action(raw_output: str, valid_actions: list[str]) -> str | None:
-    """Try to extract a valid action from raw model output.
+def parse_action_with_method(
+    raw_output: str,
+    action_space: list[str],
+) -> tuple[str | None, str | None]:
+    """Extract a canonical puzzle action and report the matching method.
+
+    ``action_space`` is the puzzle-wide action language, not the actions valid
+    in the current state. Legality is evaluated separately after parsing.
 
     Matching strategy (in order):
     1. Exact match
     2. Case-insensitive match
     3. Normalized match (strip filler words like "the", "a", "I'll")
-    4. Substring match — longest valid action found in output wins
+    4. Substring match — longest canonical action found in output wins
        (longest-first prevents "take gem" matching before "take gem on pedestal")
-    Returns None if no match is found.
+    Returns ``(None, None)`` if no match is found.
     """
     stripped = raw_output.strip()
 
     # 1. Exact match
-    if stripped in valid_actions:
-        return stripped
+    if stripped in action_space:
+        return stripped, "exact"
 
     # 2. Case-insensitive match
     lower = stripped.lower()
-    for action in valid_actions:
+    for action in action_space:
         if action.lower() == lower:
-            return action
+            return action, "case_insensitive"
 
     # 3. Normalized match (handles "take the key" -> "take key")
     normalized = _normalize(stripped)
-    for action in valid_actions:
+    for action in action_space:
         if _normalize(action) == normalized:
-            return action
+            return action, "normalized"
 
     # 4. Substring match — longest valid action first to avoid partial matches
     #    (e.g., "take gem" shouldn't match when "take gem on pedestal" is also valid)
-    sorted_actions = sorted(valid_actions, key=len, reverse=True)
+    sorted_actions = sorted(action_space, key=len, reverse=True)
     for action in sorted_actions:
         if action in lower:
-            return action
+            return action, "substring"
 
-    return None
+    return None, None
+
+
+def parse_action(raw_output: str, action_space: list[str]) -> str | None:
+    """Return the canonical action parsed from the puzzle-wide action space."""
+    parsed, _method = parse_action_with_method(raw_output, action_space)
+    return parsed
 
 
 class UnconstrainedAgent(Agent):
@@ -88,28 +101,40 @@ class UnconstrainedAgent(Agent):
     """
 
     def __init__(self, llm: Llama):
+        self.llm = llm
         self.model = outlines.from_llamacpp(llm)
         self.generator = outlines.Generator(self.model)
         self.recent_actions: list[str] = []
 
-    def act(self, observation: str, valid_actions: list[str]) -> AgentResult:
+    def act(
+        self,
+        observation: str,
+        valid_actions: list[str],
+        action_space: list[str] | None = None,
+    ) -> AgentResult:
         prompt = PROMPT_TEMPLATE.format(
             observation=observation,
             history_section=format_history(self.recent_actions[-HISTORY_WINDOW:]),
             valid_actions=", ".join(valid_actions),
         )
 
-        raw_output = self.generator(prompt)
-        parsed = parse_action(raw_output, valid_actions)
+        raw_output = self.generator(prompt, **LOCAL_GENERATION_SETTINGS)
+        parse_candidates = action_space if action_space is not None else valid_actions
+        parsed, parse_method = parse_action_with_method(raw_output, parse_candidates)
+        was_legal = parsed in valid_actions if parsed is not None else False
 
-        if parsed is not None:
+        if was_legal:
             self.recent_actions.append(parsed)
 
         return AgentResult(
             raw_output=raw_output,
             parsed_action=parsed,
-            was_legal=parsed is not None,
+            was_legal=was_legal,
+            parse_method=parse_method,
+            was_exact=parse_method == "exact",
         )
 
-    def reset(self) -> None:
+    def reset(self, seed: int | None = None) -> None:
         self.recent_actions = []
+        if seed is not None:
+            self.llm.set_seed(seed)

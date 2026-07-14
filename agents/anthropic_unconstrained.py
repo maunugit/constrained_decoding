@@ -10,7 +10,12 @@ from typing import Any
 from anthropic import Anthropic
 
 from agents.base import Agent, AgentResult
-from agents.unconstrained import HISTORY_WINDOW, PROMPT_TEMPLATE, format_history, parse_action
+from agents.unconstrained import (
+    HISTORY_WINDOW,
+    PROMPT_TEMPLATE,
+    format_history,
+    parse_action_with_method,
+)
 from config import ANTHROPIC_API_KEY, ANTHROPIC_MAX_TOKENS, ANTHROPIC_MODEL
 
 
@@ -29,7 +34,12 @@ class AnthropicUnconstrainedAgent(Agent):
         self.client = client or Anthropic(api_key=api_key or ANTHROPIC_API_KEY)
         self.recent_actions: list[str] = []
 
-    def act(self, observation: str, valid_actions: list[str]) -> AgentResult:
+    def act(
+        self,
+        observation: str,
+        valid_actions: list[str],
+        action_space: list[str] | None = None,
+    ) -> AgentResult:
         prompt = PROMPT_TEMPLATE.format(
             observation=observation,
             history_section=format_history(self.recent_actions[-HISTORY_WINDOW:]),
@@ -43,18 +53,25 @@ class AnthropicUnconstrainedAgent(Agent):
             messages=[{"role": "user", "content": prompt}],
         )
         raw_output = self._extract_text(response)
-        parsed = parse_action(raw_output, valid_actions)
+        parse_candidates = action_space if action_space is not None else valid_actions
+        parsed, parse_method = parse_action_with_method(raw_output, parse_candidates)
+        was_legal = parsed in valid_actions if parsed is not None else False
 
-        if parsed is not None:
+        if was_legal:
             self.recent_actions.append(parsed)
 
         return AgentResult(
             raw_output=raw_output,
             parsed_action=parsed,
-            was_legal=parsed is not None,
+            was_legal=was_legal,
+            parse_method=parse_method,
+            was_exact=parse_method == "exact",
         )
 
-    def reset(self) -> None:
+    def reset(self, seed: int | None = None) -> None:
+        # The Anthropic Messages API does not expose a sampling seed. The
+        # argument is accepted to preserve the shared Agent interface.
+        del seed
         self.recent_actions = []
 
     @staticmethod

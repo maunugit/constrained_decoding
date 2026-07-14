@@ -2,7 +2,7 @@
 
 import pytest
 
-from agents.unconstrained import parse_action
+from agents.unconstrained import parse_action, parse_action_with_method
 
 
 # --- Flat enum actions (existing behavior) ---
@@ -100,3 +100,26 @@ class TestEdgeCases:
         actions = ["move_north", "take key", "look"]
         assert parse_action("take key", actions) == "take key"
         assert parse_action("move_north", actions) == "move_north"
+
+    def test_recognizes_globally_known_but_currently_illegal_action(self):
+        action_space = ["look", "move north", "move east"]
+        valid_actions = ["look", "move north"]
+
+        parsed = parse_action("move east", action_space)
+
+        assert parsed == "move east"
+        assert parsed not in valid_actions
+
+    @pytest.mark.parametrize(
+        "raw_output, expected_method",
+        [
+            ("take key", "exact"),
+            ("TAKE KEY", "case_insensitive"),
+            ("take the key", "normalized"),
+            ("I choose take key now", "substring"),
+        ],
+    )
+    def test_parse_method_is_reported(self, raw_output, expected_method):
+        parsed, method = parse_action_with_method(raw_output, ["look", "take key"])
+        assert parsed == "take key"
+        assert method == expected_method

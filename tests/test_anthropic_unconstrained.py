@@ -51,3 +51,20 @@ def test_anthropic_agent_sends_shared_prompt_shape():
     assert call["temperature"] == 0
     assert "Current observation:\nCurrent room." in prompt
     assert "Valid actions: look, move north" in prompt
+
+
+def test_anthropic_agent_separates_parseability_from_legality():
+    client = FakeAnthropicClient("move east")
+    agent = AnthropicUnconstrainedAgent(model_name="test-model", client=client)
+
+    result = agent.act(
+        "Current room.",
+        ["look", "move north"],
+        ["look", "move east", "move north"],
+    )
+
+    assert result.parsed_action == "move east"
+    assert result.parse_method == "exact"
+    assert result.was_exact is True
+    assert result.was_legal is False
+    assert agent.recent_actions == []

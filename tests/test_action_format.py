@@ -1,12 +1,9 @@
 """Tests for parameterized action format helpers."""
 
-import re
-
 import pytest
 
 from environment.action_format import (
     build_action,
-    build_regex,
     parse_action_parts,
 )
 
@@ -87,47 +84,3 @@ class TestRoundtrip:
         parts = parse_action_parts(action_str)
         expected = tuple(p for p in (verb, obj, target) if p is not None)
         assert parts == expected
-
-
-# --- build_regex ---
-
-
-class TestBuildRegex:
-    def test_matches_all_valid_actions(self):
-        actions = ["look", "take key", "move north", "use scroll on gate"]
-        pattern = build_regex(actions)
-        for action in actions:
-            assert re.fullmatch(pattern, action), f"Should match: {action!r}"
-
-    def test_rejects_invalid_actions(self):
-        actions = ["look", "take key", "move north"]
-        pattern = build_regex(actions)
-        invalid = ["take sword", "move south", "look around", "take", "key"]
-        for action in invalid:
-            assert not re.fullmatch(pattern, action), f"Should reject: {action!r}"
-
-    def test_single_action(self):
-        pattern = build_regex(["look"])
-        assert re.fullmatch(pattern, "look")
-        assert not re.fullmatch(pattern, "take key")
-
-    def test_empty_list_raises(self):
-        with pytest.raises(ValueError, match="must not be empty"):
-            build_regex([])
-
-    def test_escapes_special_characters(self):
-        """Actions shouldn't have special chars, but the function should be safe."""
-        actions = ["look (around)"]
-        pattern = build_regex(actions)
-        assert re.fullmatch(pattern, "look (around)")
-        assert not re.fullmatch(pattern, "look around")
-
-    def test_no_partial_matches(self):
-        """Regex should match the full string, not a prefix or suffix."""
-        actions = ["take key"]
-        pattern = build_regex(actions)
-        # fullmatch already enforces this, but verify the pattern itself
-        # doesn't have anchoring issues when used with re.match
-        assert not re.fullmatch(pattern, "take key please")
-        assert not re.fullmatch(pattern, "go take key")
-

@@ -12,6 +12,7 @@ dependencies = [
     "anthropic",
     "pydantic",
     "python-dotenv",
+    "huggingface-hub",
     "llama-cpp-python>=0.3.16",
     "numba>=0.64.0",
     "matplotlib>=3.10.8",

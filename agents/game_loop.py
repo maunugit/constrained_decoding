@@ -13,9 +13,12 @@ class StepRecord:
     observation: str
     valid_actions: list[str]
     agent_result: AgentResult
-    action_taken: str | None  # action actually applied (None if parse failed)
+    action_taken: str | None  # action actually applied (None if invalid)
     reward: float
     done: bool
+    was_exact_action: bool = False
+    was_parseable: bool = False
+    was_legal: bool = False
 
     def to_dict(self) -> dict:
         return {
@@ -24,7 +27,10 @@ class StepRecord:
             "valid_actions": self.valid_actions,
             "raw_output": self.agent_result.raw_output,
             "parsed_action": self.agent_result.parsed_action,
-            "was_legal": self.agent_result.was_legal,
+            "parse_method": self.agent_result.parse_method,
+            "was_exact_action": self.was_exact_action,
+            "was_parseable": self.was_parseable,
+            "was_legal": self.was_legal,
             "action_taken": self.action_taken,
             "reward": self.reward,
             "done": self.done,
@@ -37,47 +43,84 @@ class EpisodeResult:
     steps: list[StepRecord] = field(default_factory=list)
     success: bool = False
     total_reward: float = 0.0
+    exact_action_outputs: int = 0
+    parseable_actions: int = 0
+    parser_recoveries: int = 0
+    legal_actions: int = 0
     parse_failures: int = 0
     illegal_actions: int = 0
     puzzle_name: str = ""
+    episode_seed: int | None = None
 
     def to_dict(self) -> dict:
         return {
             "success": self.success,
             "total_steps": len(self.steps),
             "total_reward": self.total_reward,
+            "exact_action_outputs": self.exact_action_outputs,
+            "parseable_actions": self.parseable_actions,
+            "parser_recoveries": self.parser_recoveries,
+            "legal_actions": self.legal_actions,
             "parse_failures": self.parse_failures,
             "illegal_actions": self.illegal_actions,
             "puzzle_name": self.puzzle_name,
+            "episode_seed": self.episode_seed,
             "steps": [s.to_dict() for s in self.steps],
         }
 
 
-def run_episode(agent: Agent, puzzle: Puzzle, max_steps: int = 50) -> EpisodeResult:
+def run_episode(
+    agent: Agent,
+    puzzle: Puzzle,
+    max_steps: int = 50,
+    seed: int | None = None,
+) -> EpisodeResult:
     """Run one episode: agent plays the puzzle until done or max_steps reached."""
-    agent.reset()
+    agent.reset(seed=seed)
     state = puzzle.create_initial_state()
-    result = EpisodeResult(puzzle_name=puzzle.name)
+    action_space = puzzle.get_action_space()
+    result = EpisodeResult(puzzle_name=puzzle.name, episode_seed=seed)
 
     for step_num in range(1, max_steps + 1):
         observation = puzzle.get_observation(state)
         valid_actions = puzzle.get_valid_actions(state)
 
-        agent_result = agent.act(observation, valid_actions)
+        agent_result = agent.act(observation, valid_actions, action_space)
+
+        parsed_action = agent_result.parsed_action
+        was_parseable = parsed_action is not None
+        was_legal = parsed_action in valid_actions if parsed_action is not None else False
+        stripped_output = agent_result.raw_output.strip()
+        was_exact_action = (
+            stripped_output in action_space and parsed_action == stripped_output
+        )
+
+        # Store the game loop's authoritative classification on the agent
+        # result too, so direct consumers cannot observe contradictory flags.
+        agent_result.was_legal = was_legal
+        agent_result.was_exact = was_exact_action
+
+        if was_exact_action:
+            result.exact_action_outputs += 1
+        if was_parseable:
+            result.parseable_actions += 1
+            if not was_exact_action:
+                result.parser_recoveries += 1
 
         action_taken = None
         reward = 0.0
         done = False
 
-        if agent_result.parsed_action is None:
-            # Parse failure — agent produced gibberish
+        if not was_parseable:
+            # The output could not be mapped to any puzzle-wide action.
             result.parse_failures += 1
-        elif agent_result.parsed_action not in valid_actions:
-            # Parsed an action but it's not currently valid
+        elif not was_legal:
+            # Recognized action, but it is not currently valid.
             result.illegal_actions += 1
         else:
             # Valid action — apply it
-            action_taken = agent_result.parsed_action
+            action_taken = parsed_action
+            result.legal_actions += 1
             state, reward, done = puzzle.step(state, action_taken)
 
         result.total_reward += reward
@@ -89,6 +132,9 @@ def run_episode(agent: Agent, puzzle: Puzzle, max_steps: int = 50) -> EpisodeRes
             action_taken=action_taken,
             reward=reward,
             done=done,
+            was_exact_action=was_exact_action,
+            was_parseable=was_parseable,
+            was_legal=was_legal,
         ))
 
         if done:

@@ -3,6 +3,7 @@
 Usage:
     uv run python analyze.py                          # analyze most recent log
     uv run python analyze.py logs/experiment_xxx.json  # analyze specific log
+    uv run python analyze.py --manifest artifacts/final/run_manifest_xxx.json
     uv run python analyze.py --all                    # analyze all logs
 """
 
@@ -10,6 +11,7 @@ import argparse
 import json
 import math
 import sys
+import warnings
 from collections import Counter
 from pathlib import Path
 
@@ -25,7 +27,18 @@ from environment.puzzles.medium_backtracking import (
     MediumBacktrackingFlatPuzzle,
     MediumBacktrackingParamPuzzle,
 )
+from environment.puzzles.moderate_legality import (
+    ModerateLegalityFlatPuzzle,
+    ModerateLegalityParamPuzzle,
+)
 from environment.solver import solve, SolverResult
+from environment.benchmark_snapshot import (
+    SnapshotPuzzle,
+    SnapshotSolver,
+    build_puzzle_snapshot,
+)
+from agents.unconstrained import parse_action
+from log_selection import latest_experiment_log, manifest_log_paths
 
 
 # Registry of puzzles (mirrors run_experiment.py) for looking up optimal sequences from logs
@@ -36,24 +49,67 @@ PUZZLE_REGISTRY: dict[str, type[Puzzle]] = {
     "medium_branching_param": MediumBranchingParamPuzzle,
     "medium_backtracking_flat": MediumBacktrackingFlatPuzzle,
     "medium_backtracking_param": MediumBacktrackingParamPuzzle,
+    "moderate_legality_flat": ModerateLegalityFlatPuzzle,
+    "moderate_legality_param": ModerateLegalityParamPuzzle,
     "hard_planning_flat": HardPlanningFlatPuzzle,
 }
 
 # Cache solved puzzles so we don't re-solve for every episode
-_solver_cache: dict[str, tuple[Puzzle, SolverResult]] = {}
+_solver_cache: dict[str, tuple] = {}
+_warned_unversioned_puzzles: set[str] = set()
 
 
-def get_puzzle_and_solver(log_data: dict) -> tuple[Puzzle, SolverResult]:
-    """Get puzzle instance and solver result for an experiment log."""
-    puzzle_name = log_data.get("puzzle_name", "easy_linear_flat")
-    if puzzle_name not in _solver_cache:
-        puzzle_cls = PUZZLE_REGISTRY.get(puzzle_name)
-        if puzzle_cls is None:
-            print(f"  Warning: unknown puzzle '{puzzle_name}', falling back to easy_linear_flat")
-            puzzle_cls = EasyLinearFlatPuzzle
+def get_puzzle_and_solver(log_data: dict) -> tuple:
+    """Use a logged puzzle snapshot, or safely verify a legacy puzzle."""
+    puzzle_name = log_data.get("puzzle_name")
+    if not puzzle_name:
+        raise ValueError("Experiment log does not identify its puzzle_name")
+
+    snapshot = log_data.get("puzzle_snapshot")
+    if isinstance(snapshot, dict):
+        if snapshot.get("puzzle_name") != puzzle_name:
+            raise ValueError("Log puzzle_name does not match its puzzle snapshot")
+        top_level_fingerprint = log_data.get("puzzle_fingerprint_sha256")
+        if (
+            top_level_fingerprint
+            and top_level_fingerprint != snapshot.get("fingerprint_sha256")
+        ):
+            raise ValueError("Log puzzle fingerprint does not match its snapshot")
+        cache_key = f"snapshot:{snapshot.get('fingerprint_sha256')}"
+        if cache_key not in _solver_cache:
+            _solver_cache[cache_key] = (
+                SnapshotPuzzle(snapshot),
+                SnapshotSolver(snapshot),
+            )
+        return _solver_cache[cache_key]
+
+    puzzle_cls = PUZZLE_REGISTRY.get(puzzle_name)
+    if puzzle_cls is None:
+        raise ValueError(
+            f"Unknown puzzle {puzzle_name!r}; analysis will not substitute a "
+            "different environment"
+        )
+
+    logged_fingerprint = log_data.get("puzzle_fingerprint_sha256")
+    cache_key = f"current:{puzzle_name}:{logged_fingerprint or 'unversioned'}"
+    if cache_key not in _solver_cache:
         puzzle = puzzle_cls()
-        _solver_cache[puzzle_name] = (puzzle, solve(puzzle))
-    return _solver_cache[puzzle_name]
+        current_snapshot = build_puzzle_snapshot(puzzle)
+        if logged_fingerprint and logged_fingerprint != current_snapshot["fingerprint_sha256"]:
+            raise ValueError(
+                f"Puzzle implementation for {puzzle_name!r} no longer matches "
+                "the version recorded by this log"
+            )
+        if not logged_fingerprint and puzzle_name not in _warned_unversioned_puzzles:
+            warnings.warn(
+                f"Legacy log for {puzzle_name!r} has no puzzle snapshot or "
+                "fingerprint; metrics depend on the current implementation and "
+                "must be treated as exploratory.",
+                stacklevel=2,
+            )
+            _warned_unversioned_puzzles.add(puzzle_name)
+        _solver_cache[cache_key] = (puzzle, solve(puzzle))
+    return _solver_cache[cache_key]
 
 
 def get_optimal_sequence(log_data: dict) -> list[str]:
@@ -72,33 +128,89 @@ def load_log(path: Path) -> dict:
 
 
 def find_latest_log() -> Path:
-    logs = sorted(LOG_DIR.glob("experiment_*.json"))
-    if not logs:
+    try:
+        return latest_experiment_log(LOG_DIR)
+    except FileNotFoundError:
         print("No experiment logs found in logs/")
         sys.exit(1)
-    return logs[-1]
 
 
 # ---------------------------------------------------------------------------
 # Primary metrics (per condition)
 # ---------------------------------------------------------------------------
 
-def primary_metrics(condition: dict) -> dict:
-    """Parse failure rate, illegal action rate, success rate."""
+def primary_metrics(condition: dict, action_space: list[str] | None = None) -> dict:
+    """Compute exactness, parseability, legality, and success metrics.
+
+    When ``action_space`` is provided, raw outputs are reclassified against
+    the puzzle-wide language. This makes analysis of older logs use the fixed
+    parseability/legality taxonomy even if they were originally recorded by
+    the state-valid-only parser.
+    """
     episodes = condition["episodes"]
     n = len(episodes)
     successes = sum(1 for e in episodes if e["success"])
     total_steps = sum(e["total_steps"] for e in episodes)
-    total_parse = sum(e["parse_failures"] for e in episodes)
-    total_illegal = sum(e["illegal_actions"] for e in episodes)
+
+    if action_space is not None:
+        total_exact = 0
+        total_parseable = 0
+        total_recoveries = 0
+        total_parse = 0
+        total_illegal = 0
+        total_legal = 0
+
+        for episode in episodes:
+            for step in episode["steps"]:
+                raw_output = step["raw_output"]
+                parsed = parse_action(raw_output, action_space)
+                was_exact = raw_output.strip() in action_space
+
+                if was_exact:
+                    total_exact += 1
+                if parsed is None:
+                    total_parse += 1
+                else:
+                    total_parseable += 1
+                    if not was_exact:
+                        total_recoveries += 1
+                    if parsed in step["valid_actions"]:
+                        total_legal += 1
+                    else:
+                        total_illegal += 1
+    else:
+        # Backward-compatible fallback for callers without puzzle context.
+        total_exact = sum(e.get("exact_action_outputs", 0) for e in episodes)
+        total_parseable = sum(
+            e.get("parseable_actions", e["total_steps"] - e["parse_failures"])
+            for e in episodes
+        )
+        total_recoveries = sum(e.get("parser_recoveries", 0) for e in episodes)
+        total_parse = sum(e["parse_failures"] for e in episodes)
+        total_illegal = sum(e["illegal_actions"] for e in episodes)
+        total_legal = sum(
+            e.get(
+                "legal_actions",
+                e["total_steps"] - e["parse_failures"] - e["illegal_actions"],
+            )
+            for e in episodes
+        )
 
     return {
         "episodes": n,
         "success_rate": successes / n if n else 0,
+        "exact_action_rate": total_exact / total_steps if total_steps else 0,
+        "parseable_action_rate": total_parseable / total_steps if total_steps else 0,
+        "parser_recovery_rate": total_recoveries / total_steps if total_steps else 0,
         "parse_failure_rate": total_parse / total_steps if total_steps else 0,
         "illegal_action_rate": total_illegal / total_steps if total_steps else 0,
+        "legal_action_rate": total_legal / total_steps if total_steps else 0,
+        "total_exact_action_outputs": total_exact,
+        "total_parseable_actions": total_parseable,
+        "total_parser_recoveries": total_recoveries,
         "total_parse_failures": total_parse,
         "total_illegal_actions": total_illegal,
+        "total_legal_actions": total_legal,
         "total_steps": total_steps,
     }
 
@@ -112,99 +224,128 @@ def steps_to_completion(episodes: list[dict]) -> list[int]:
     return [e["total_steps"] for e in episodes if e["success"]]
 
 
-def detect_loops(episode: dict, min_length: int = 2, min_repeats: int = 2) -> list[dict]:
-    """Find repeated action subsequences within an episode.
+def _attempt_label(step: dict) -> str:
+    """Return a stable label for every attempt, including invalid output."""
+    parsed = step.get("parsed_action")
+    if parsed is not None:
+        return str(parsed)
+    raw_output = str(step.get("raw_output", "")).strip().lower()
+    return f"<raw:{raw_output}>"
 
-    Looks for patterns of length `min_length` to `max_length` that repeat
-    at least `min_repeats` times consecutively.
+
+def _state_attempt_key(step: dict) -> tuple:
+    """Approximate the pre-action state and pair it with the attempted action.
+
+    Observations plus the current valid-action set are logged for every step
+    and jointly distinguish the benchmark states used here. The attempted
+    action uses parsed output when available and raw output otherwise, so
+    repeated illegal and unparseable attempts remain visible.
     """
-    actions = [s["action_taken"] for s in episode["steps"] if s["action_taken"] is not None]
-    loops_found = []
-    max_length = len(actions) // min_repeats
+    return (
+        step.get("observation", ""),
+        tuple(step.get("valid_actions", [])),
+        _attempt_label(step),
+    )
 
-    for length in range(min_length, max_length + 1):
-        for start in range(len(actions) - length * min_repeats + 1):
-            pattern = actions[start : start + length]
-            repeats = 1
-            pos = start + length
-            while pos + length <= len(actions) and actions[pos : pos + length] == pattern:
-                repeats += 1
-                pos += length
-            if repeats >= min_repeats:
-                loops_found.append({
-                    "pattern": pattern,
-                    "length": length,
-                    "repeats": repeats,
-                    "start_step": start,
-                })
 
-    # Deduplicate: keep the longest pattern at each start position
-    seen = set()
-    unique = []
-    for loop in sorted(loops_found, key=lambda x: -x["length"]):
-        key = (loop["start_step"], loop["repeats"])
-        if key not in seen:
-            seen.add(key)
-            unique.append(loop)
-    return unique
+def detect_loops(episode: dict) -> list[dict]:
+    """Return non-overlapping intervals of repeated state-attempt pairs.
+
+    A step is loop-associated when the same deterministic state and attempted
+    action occurred earlier in the episode. Consecutive repeated steps are
+    merged into one interval. This detects one-action no-op/illegal loops and
+    multi-state cycles without double-counting overlapping patterns.
+    """
+    seen: dict[tuple, int] = {}
+    repeated_steps: list[tuple[int, int]] = []
+
+    for step_number, step in enumerate(episode["steps"], start=1):
+        key = _state_attempt_key(step)
+        if key in seen:
+            repeated_steps.append((step_number, seen[key]))
+        else:
+            seen[key] = step_number
+
+    intervals: list[dict] = []
+    for step_number, first_seen_step in repeated_steps:
+        if intervals and step_number == intervals[-1]["end_step"] + 1:
+            intervals[-1]["end_step"] = step_number
+            intervals[-1]["length"] += 1
+            intervals[-1]["first_seen_steps"].append(first_seen_step)
+        else:
+            intervals.append({
+                "start_step": step_number,
+                "end_step": step_number,
+                "length": 1,
+                "first_seen_steps": [first_seen_step],
+            })
+
+    return intervals
 
 
 def loop_summary(condition: dict) -> dict:
-    """Aggregate loop stats across all episodes for a condition."""
+    """Aggregate bounded repeated-state-attempt metrics across episodes."""
     episodes_with_loops = 0
-    total_loops = 0
-    total_wasted_steps = 0  # steps spent in repeated patterns beyond first occurrence
+    total_intervals = 0
+    repeated_steps = 0
+    total_attempts = 0
 
     for episode in condition["episodes"]:
+        total_attempts += len(episode["steps"])
         loops = detect_loops(episode)
         if loops:
             episodes_with_loops += 1
-            total_loops += len(loops)
-            for loop in loops:
-                # Steps wasted = (repeats - 1) * pattern_length
-                total_wasted_steps += (loop["repeats"] - 1) * loop["length"]
+            total_intervals += len(loops)
+            repeated_steps += sum(loop["length"] for loop in loops)
 
     n = len(condition["episodes"])
     return {
         "episodes_with_loops": episodes_with_loops,
+        "state_attempt_loop_rate": episodes_with_loops / n if n else 0,
+        "total_loop_intervals": total_intervals,
+        "repeated_state_attempt_steps": repeated_steps,
+        "repeated_state_attempt_step_rate": (
+            repeated_steps / total_attempts if total_attempts else 0
+        ),
+        # Backward-compatible aliases for callers of the earlier API.
         "loop_rate": episodes_with_loops / n if n else 0,
-        "total_loops_detected": total_loops,
-        "total_wasted_steps": total_wasted_steps,
+        "total_loops_detected": total_intervals,
+        "total_wasted_steps": repeated_steps,
     }
 
 
 def decision_quality(episode: dict, optimal_sequence: list[str]) -> dict:
-    """Compare episode actions against the optimal sequence.
-
-    Returns:
-        optimal_match: fraction of actions matching the optimal sequence in order
-        wasted_actions: actions that don't advance toward the goal
-        efficiency: optimal_steps / actual_steps (1.0 = perfectly optimal)
-    """
+    """Compute path efficiency without rewarding failed or invalid attempts."""
     optimal_steps = len(optimal_sequence)
-    actions = [s["action_taken"] for s in episode["steps"] if s["action_taken"] is not None]
+    attempts = [step.get("action_taken") for step in episode["steps"]]
+    total_steps = len(attempts)
+    success = bool(episode["success"])
+    invalid_attempts = sum(action is None for action in attempts)
 
-    # How many actions match the optimal sequence in order
-    optimal_idx = 0
-    matches = 0
-    for action in actions:
-        if optimal_idx < optimal_steps and action == optimal_sequence[optimal_idx]:
-            matches += 1
-            optimal_idx += 1
+    if success and total_steps < optimal_steps:
+        raise ValueError(
+            "Successful episode is shorter than the puzzle's solver-verified optimum"
+        )
 
-    # Actions that don't appear in the remaining optimal path = wasted
-    wasted = len(actions) - matches
-
-    actual_steps = len(actions)
-    efficiency = optimal_steps / actual_steps if actual_steps > 0 else 0
+    # Efficiency is defined only when the goal was reached. Failed episodes
+    # receive zero only in the explicitly named success-weighted measure.
+    success_efficiency = optimal_steps / total_steps if success and total_steps else None
+    success_weighted_efficiency = success_efficiency or 0.0
+    excess_steps = total_steps - optimal_steps if success else None
+    is_optimal = success and attempts == optimal_sequence
 
     return {
-        "actual_steps": actual_steps,
+        "actual_steps": total_steps,
+        "total_attempts": total_steps,
         "optimal_steps": optimal_steps,
-        "optimal_actions_matched": matches,
-        "wasted_actions": wasted,
-        "efficiency": efficiency,
-        "is_optimal": actions == optimal_sequence,
+        "invalid_attempts": invalid_attempts,
+        "success_efficiency": success_efficiency,
+        "success_weighted_efficiency": success_weighted_efficiency,
+        "excess_steps_on_success": excess_steps,
+        "is_optimal": is_optimal,
+        # Backward-compatible aliases with corrected semantics.
+        "efficiency": success_efficiency,
+        "wasted_actions": excess_steps,
     }
 
 
@@ -216,18 +357,43 @@ def decision_quality_summary(condition: dict, optimal_sequence: list[str]) -> di
         return {}
 
     optimal_count = sum(1 for q in qualities if q["is_optimal"])
+    successful_efficiencies = [
+        q["success_efficiency"]
+        for q in qualities
+        if q["success_efficiency"] is not None
+    ]
+    excess_steps = [
+        q["excess_steps_on_success"]
+        for q in qualities
+        if q["excess_steps_on_success"] is not None
+    ]
+    avg_success_efficiency = (
+        sum(successful_efficiencies) / len(successful_efficiencies)
+        if successful_efficiencies
+        else None
+    )
+    avg_excess_steps = (
+        sum(excess_steps) / len(excess_steps) if excess_steps else None
+    )
     return {
         "optimal_episodes": optimal_count,
         "optimal_rate": optimal_count / n,
-        "avg_efficiency": sum(q["efficiency"] for q in qualities) / n,
-        "avg_wasted_actions": sum(q["wasted_actions"] for q in qualities) / n,
+        "avg_success_efficiency": avg_success_efficiency,
+        "success_weighted_efficiency": (
+            sum(q["success_weighted_efficiency"] for q in qualities) / n
+        ),
+        "avg_excess_steps_on_success": avg_excess_steps,
+        "total_invalid_attempts": sum(q["invalid_attempts"] for q in qualities),
         "min_steps": min(q["actual_steps"] for q in qualities),
         "max_steps": max(q["actual_steps"] for q in qualities),
+        # Backward-compatible aliases with corrected, success-conditioned semantics.
+        "avg_efficiency": avg_success_efficiency,
+        "avg_wasted_actions": avg_excess_steps,
     }
 
 
 # ---------------------------------------------------------------------------
-# Solver-based metrics (regret, progress, recovery, first mistake, entropy)
+# Solver-based metrics (regret, progress, recovery, distance, attempt diversity)
 # ---------------------------------------------------------------------------
 
 def replay_episode_states(episode: dict, puzzle: Puzzle) -> list:
@@ -252,8 +418,8 @@ def replay_episode_states(episode: dict, puzzle: Puzzle) -> list:
 def solver_episode_metrics(episode: dict, puzzle: Puzzle, solver: SolverResult) -> dict:
     """Compute solver-based metrics for a single episode.
 
-    Returns dict with: regret_per_step, total_regret, progress_rate,
-    first_mistake_step, recovery_steps, action_entropy.
+    Includes regret, progress, first suboptimal step, recovery, final/best
+    distance to goal, and within-trajectory attempt diversity.
     """
     states = replay_episode_states(episode, puzzle)
 
@@ -262,6 +428,21 @@ def solver_episode_metrics(episode: dict, puzzle: Puzzle, solver: SolverResult) 
     for state, _ in states:
         d = solver.get_distance(state)
         distances.append(d)
+
+    known_distances = [d for d in distances if d is not None]
+    initial_distance = distances[0]
+    final_distance = distances[-1]
+    best_distance = min(known_distances) if known_distances else None
+    final_distance_reduction = (
+        initial_distance - final_distance
+        if initial_distance is not None and final_distance is not None
+        else None
+    )
+    best_distance_reduction = (
+        initial_distance - best_distance
+        if initial_distance is not None and best_distance is not None
+        else None
+    )
 
     # --- Regret ---
     # Per-step regret: how much further from goal did this action put us
@@ -299,15 +480,15 @@ def solver_episode_metrics(episode: dict, puzzle: Puzzle, solver: SolverResult) 
                 progress_steps += 1
     progress_rate = progress_steps / total_counted if total_counted else 0
 
-    # --- First mistake step ---
+    # --- First suboptimal step ---
     # Step number where agent first deviates from optimal policy
-    first_mistake = None
+    first_suboptimal = None
     for i in range(1, len(states)):
         state_before, _ = states[i - 1]
         _, action = states[i]
         optimal_action = solver.get_optimal_action(state_before)
         if action != optimal_action:
-            first_mistake = i  # 1-indexed step number
+            first_suboptimal = i  # 1-indexed step number
             break
 
     # --- Recovery from errors ---
@@ -340,28 +521,39 @@ def solver_episode_metrics(episode: dict, puzzle: Puzzle, solver: SolverResult) 
     avg_recovery = sum(recovered_counts) / len(recovered_counts) if recovered_counts else None
     unrecovered = sum(1 for r in recovery_counts if r is None)
 
-    # --- Action entropy ---
-    actions = [s["action_taken"] for s in episode["steps"] if s["action_taken"] is not None]
-    entropy = _shannon_entropy(actions)
+    # --- Within-trajectory attempt entropy ---
+    # This measures how varied one trajectory's attempts are. It is not an
+    # estimate of stochastic policy entropy across repeated state decisions.
+    attempts = [_attempt_label(step) for step in episode["steps"]]
+    attempt_entropy = _shannon_entropy(attempts)
 
     return {
         "total_regret": total_regret,
         "avg_regret": avg_regret,
         "progress_rate": progress_rate,
-        "first_mistake_step": first_mistake,
+        "initial_distance": initial_distance,
+        "final_distance": final_distance,
+        "best_distance": best_distance,
+        "final_distance_reduction": final_distance_reduction,
+        "best_distance_reduction": best_distance_reduction,
+        "first_suboptimal_step": first_suboptimal,
+        "is_policy_perfect": bool(episode["success"]) and first_suboptimal is None,
         "avg_recovery_steps": avg_recovery,
         "unrecovered_errors": unrecovered,
         "total_errors": len(recovery_counts),
-        "action_entropy": entropy,
+        "attempt_entropy": attempt_entropy,
+        # Backward-compatible aliases with clarified semantics.
+        "first_mistake_step": first_suboptimal,
+        "action_entropy": attempt_entropy,
     }
 
 
-def _shannon_entropy(actions: list[str]) -> float:
-    """Compute Shannon entropy of the action frequency distribution."""
-    if not actions:
+def _shannon_entropy(attempts: list[str]) -> float:
+    """Compute Shannon entropy of labels within one attempt sequence."""
+    if not attempts:
         return 0.0
-    counts = Counter(actions)
-    n = len(actions)
+    counts = Counter(attempts)
+    n = len(attempts)
     entropy = 0.0
     for count in counts.values():
         p = count / n
@@ -379,12 +571,22 @@ def solver_condition_summary(condition: dict, puzzle: Puzzle, solver: SolverResu
 
     avg_total_regret = sum(m["total_regret"] for m in metrics) / n
     avg_progress_rate = sum(m["progress_rate"] for m in metrics) / n
-    avg_entropy = sum(m["action_entropy"] for m in metrics) / n
+    avg_attempt_entropy = sum(m["attempt_entropy"] for m in metrics) / n
+
+    def _avg_optional(key: str) -> float | None:
+        values = [m[key] for m in metrics if m[key] is not None]
+        return sum(values) / len(values) if values else None
 
     # First mistake: average across episodes (None = no mistake = perfect)
-    mistake_steps = [m["first_mistake_step"] for m in metrics if m["first_mistake_step"] is not None]
-    avg_first_mistake = sum(mistake_steps) / len(mistake_steps) if mistake_steps else None
-    perfect_episodes = sum(1 for m in metrics if m["first_mistake_step"] is None)
+    suboptimal_steps = [
+        m["first_suboptimal_step"]
+        for m in metrics
+        if m["first_suboptimal_step"] is not None
+    ]
+    avg_first_suboptimal = (
+        sum(suboptimal_steps) / len(suboptimal_steps) if suboptimal_steps else None
+    )
+    perfect_episodes = sum(1 for m in metrics if m["is_policy_perfect"])
 
     # Recovery
     recovery_vals = [m["avg_recovery_steps"] for m in metrics if m["avg_recovery_steps"] is not None]
@@ -395,32 +597,55 @@ def solver_condition_summary(condition: dict, puzzle: Puzzle, solver: SolverResu
     return {
         "avg_total_regret": avg_total_regret,
         "avg_progress_rate": avg_progress_rate,
-        "avg_first_mistake": avg_first_mistake,
+        "avg_initial_distance": _avg_optional("initial_distance"),
+        "avg_final_distance": _avg_optional("final_distance"),
+        "avg_best_distance": _avg_optional("best_distance"),
+        "avg_final_distance_reduction": _avg_optional("final_distance_reduction"),
+        "avg_best_distance_reduction": _avg_optional("best_distance_reduction"),
+        "avg_first_suboptimal_step": avg_first_suboptimal,
         "perfect_episodes": perfect_episodes,
         "avg_recovery_steps": avg_recovery,
         "total_unrecovered_errors": total_unrecovered,
         "total_errors": total_errors,
-        "avg_action_entropy": avg_entropy,
+        "avg_attempt_entropy": avg_attempt_entropy,
+        # Backward-compatible aliases with clarified semantics.
+        "avg_first_mistake": avg_first_suboptimal,
+        "avg_action_entropy": avg_attempt_entropy,
     }
 
 
 # ---------------------------------------------------------------------------
-# Determinism check
+# Full-attempt trajectory diversity
 # ---------------------------------------------------------------------------
 
 def check_determinism(condition: dict) -> dict:
-    """Check if all episodes produced identical trajectories (expected for constrained agent)."""
+    """Measure diversity of full attempt trajectories across episodes.
+
+    Raw output, parsed output, and applied action are retained for every step,
+    so invalid attempts and their positions affect trajectory identity.
+    """
     trajectories = []
     for episode in condition["episodes"]:
-        actions = tuple(s["action_taken"] for s in episode["steps"] if s["action_taken"] is not None)
-        trajectories.append(actions)
+        attempts = tuple(
+            (
+                step.get("raw_output"),
+                step.get("parsed_action"),
+                step.get("action_taken"),
+            )
+            for step in episode["steps"]
+        )
+        trajectories.append(attempts)
 
     unique = set(trajectories)
+    all_identical = len(unique) == 1 if len(trajectories) >= 2 else None
     return {
         "total_episodes": len(trajectories),
-        "unique_trajectories": len(unique),
-        "is_deterministic": len(unique) == 1,
+        "unique_attempt_trajectories": len(unique),
+        "all_attempt_trajectories_identical": all_identical,
         "trajectories": {str(t): trajectories.count(t) for t in unique},
+        # Backward-compatible aliases with corrected full-attempt semantics.
+        "unique_trajectories": len(unique),
+        "is_deterministic": all_identical,
     }
 
 
@@ -454,6 +679,8 @@ def print_analysis(log_data: dict) -> None:
     print(f"Benchmark family: {log_data.get('benchmark_family', 'unknown')}")
     print(f"Action representation: {log_data.get('action_representation', 'unknown')}")
     print(f"Constraint type: {log_data.get('constraint_type', 'unknown')}")
+    if log_data.get("constraint_design"):
+        print(f"Constraint design: {log_data['constraint_design']}")
     print(f"Model: {log_data.get('model', 'unknown')}")
     if "model_ctx" in log_data:
         print(f"Context length: {log_data['model_ctx']}")
@@ -461,6 +688,25 @@ def print_analysis(log_data: dict) -> None:
         backend = log_data["backend"]
         backend_version = log_data.get("backend_version")
         print(f"Backend: {backend}{f' {backend_version}' if backend_version else ''}")
+    generation = log_data.get("generation")
+    if isinstance(generation, dict):
+        generation_version = generation.get("version")
+        if generation_version:
+            print(f"Generation config: {generation_version}")
+        sampling_parts = [
+            f"temperature={generation[key]}"
+            for key in ("temperature",)
+            if key in generation
+        ]
+        sampling_parts.extend(
+            f"{key}={generation[key]}"
+            for key in ("top_p", "top_k", "min_p", "max_tokens")
+            if key in generation
+        )
+        if sampling_parts:
+            print(f"Sampling: {', '.join(sampling_parts)}")
+    if log_data.get("model_seed") is not None:
+        print(f"Model base seed: {log_data['model_seed']}")
     hardware = log_data.get("hardware")
     if isinstance(hardware, dict):
         note = hardware.get("note")
@@ -477,20 +723,46 @@ def print_analysis(log_data: dict) -> None:
         print(f"\n{'='*60}")
         print(f"  {agent.upper()}")
         print(f"{'='*60}")
+        if condition.get("constraint_scope"):
+            print(f"  Constraint scope: {condition['constraint_scope']}")
+        if "guarantees_exact_parseability" in condition:
+            print(
+                "  Guaranteed exact parseability: "
+                f"{condition['guarantees_exact_parseability']}"
+            )
+        if "guarantees_state_legality" in condition:
+            print(
+                "  Guaranteed state legality: "
+                f"{condition['guarantees_state_legality']}"
+            )
 
         # Primary metrics
-        pm = primary_metrics(condition)
+        pm = primary_metrics(condition, puzzle.get_action_space())
         print(f"\n  Primary Metrics:")
         print(f"    Success rate:        {pm['success_rate']:.0%}")
+        print(f"    Exact action rate:   {pm['exact_action_rate']:.1%}")
+        print(f"    Parseable rate:      {pm['parseable_action_rate']:.1%}")
+        print(f"    Parser recovery:     {pm['parser_recovery_rate']:.1%}")
         print(f"    Parse failure rate:  {pm['parse_failure_rate']:.1%}  ({pm['total_parse_failures']} total)")
         print(f"    Illegal action rate: {pm['illegal_action_rate']:.1%}  ({pm['total_illegal_actions']} total)")
+        print(f"    Legal action rate:   {pm['legal_action_rate']:.1%}")
 
         # Decision quality
         dq = decision_quality_summary(condition, optimal_sequence)
         print(f"\n  Decision Quality:")
         print(f"    Optimal episodes:    {dq['optimal_episodes']}/{pm['episodes']} ({dq['optimal_rate']:.0%})")
-        print(f"    Avg efficiency:      {dq['avg_efficiency']:.2f}  (1.0 = optimal)")
-        print(f"    Avg wasted actions:  {dq['avg_wasted_actions']:.1f}")
+        success_efficiency = dq["avg_success_efficiency"]
+        print(
+            "    Efficiency (success): "
+            + (f"{success_efficiency:.2f}" if success_efficiency is not None else "N/A")
+        )
+        print(f"    Success-weighted eff:{dq['success_weighted_efficiency']:6.2f}")
+        excess_steps = dq["avg_excess_steps_on_success"]
+        print(
+            "    Excess steps (success): "
+            + (f"{excess_steps:.1f}" if excess_steps is not None else "N/A")
+        )
+        print(f"    Invalid attempts:    {dq['total_invalid_attempts']}")
         print(f"    Steps range:         {dq['min_steps']}–{dq['max_steps']}  (optimal: {optimal_steps})")
 
         # Solver-based metrics
@@ -498,29 +770,35 @@ def print_analysis(log_data: dict) -> None:
         print(f"\n  Solver-Based Metrics:")
         print(f"    Avg total regret:    {sm['avg_total_regret']:.1f}")
         print(f"    Avg progress rate:   {sm['avg_progress_rate']:.2f}  (1.0 = every step advances)")
-        fm = sm['avg_first_mistake']
-        print(f"    Avg first mistake:   {f'step {fm:.1f}' if fm is not None else 'none (all perfect)'}")
+        print(f"    Avg final distance:  {sm['avg_final_distance']:.1f}")
+        print(f"    Avg best distance:   {sm['avg_best_distance']:.1f}")
+        fs = sm['avg_first_suboptimal_step']
+        print(f"    First suboptimal:    {f'step {fs:.1f}' if fs is not None else 'none observed'}")
         print(f"    Perfect episodes:    {sm['perfect_episodes']}/{pm['episodes']}")
         rec = sm['avg_recovery_steps']
         print(f"    Avg recovery steps:  {f'{rec:.1f}' if rec is not None else 'N/A'}")
         print(f"    Unrecovered errors:  {sm['total_unrecovered_errors']}/{sm['total_errors']}")
-        print(f"    Avg action entropy:  {sm['avg_action_entropy']:.2f} bits")
+        print(f"    Attempt diversity:   {sm['avg_attempt_entropy']:.2f} bits")
 
         # Loop detection
         ls = loop_summary(condition)
         print(f"\n  Loop Detection:")
-        print(f"    Episodes with loops: {ls['episodes_with_loops']}/{pm['episodes']} ({ls['loop_rate']:.0%})")
-        print(f"    Total loops found:   {ls['total_loops_detected']}")
-        print(f"    Total wasted steps:  {ls['total_wasted_steps']}")
+        print(f"    Episodes with loops: {ls['episodes_with_loops']}/{pm['episodes']} ({ls['state_attempt_loop_rate']:.0%})")
+        print(f"    Loop intervals:      {ls['total_loop_intervals']}")
+        print(f"    Repeated pair steps: {ls['repeated_state_attempt_steps']}")
+        print(f"    Repeated-step rate:  {ls['repeated_state_attempt_step_rate']:.1%}")
 
         # Determinism
         det = check_determinism(condition)
-        print(f"\n  Determinism:")
-        print(f"    Unique trajectories: {det['unique_trajectories']}/{det['total_episodes']}")
-        print(f"    Deterministic:       {'yes' if det['is_deterministic'] else 'no'}")
-        if det['unique_trajectories'] <= 5:
+        print(f"\n  Full-Attempt Trajectory Diversity:")
+        print(f"    Unique trajectories: {det['unique_attempt_trajectories']}/{det['total_episodes']}")
+        identical = det["all_attempt_trajectories_identical"]
+        identical_label = "N/A" if identical is None else ("yes" if identical else "no")
+        print(f"    All identical:       {identical_label}")
+        if det['unique_attempt_trajectories'] <= 5:
             for traj, count in det["trajectories"].items():
-                print(f"      {count}x: {traj}")
+                display = traj if len(traj) <= 240 else traj[:237] + "..."
+                print(f"      {count}x: {display}")
 
         # Action frequency
         freq = action_frequency(condition)
@@ -541,29 +819,36 @@ def print_comparison(results: list[dict], optimal_sequence: list[str],
 
     rows = []
     for condition in results:
-        pm = primary_metrics(condition)
+        action_space = puzzle.get_action_space() if puzzle is not None else None
+        pm = primary_metrics(condition, action_space)
         dq = decision_quality_summary(condition, optimal_sequence)
         ls = loop_summary(condition)
         det = check_determinism(condition)
         row = {
             "agent": condition["agent_type"],
             "success_rate": pm["success_rate"],
+            "exact_action": pm["exact_action_rate"],
+            "parseable": pm["parseable_action_rate"],
             "parse_fail": pm["parse_failure_rate"],
             "illegal": pm["illegal_action_rate"],
-            "avg_efficiency": dq["avg_efficiency"],
-            "avg_wasted": dq["avg_wasted_actions"],
+            "legal": pm["legal_action_rate"],
+            "success_efficiency": dq["avg_success_efficiency"],
+            "success_weighted_efficiency": dq["success_weighted_efficiency"],
+            "avg_excess_steps": dq["avg_excess_steps_on_success"],
             "optimal_rate": dq["optimal_rate"],
-            "loop_rate": ls["loop_rate"],
-            "wasted_loop_steps": ls["total_wasted_steps"],
-            "deterministic": det["is_deterministic"],
+            "loop_rate": ls["state_attempt_loop_rate"],
+            "repeated_pair_steps": ls["repeated_state_attempt_steps"],
+            "identical_trajectories": det["all_attempt_trajectories_identical"],
         }
         if puzzle is not None and solver is not None:
             sm = solver_condition_summary(condition, puzzle, solver)
             row.update({
                 "avg_regret": sm["avg_total_regret"],
                 "progress_rate": sm["avg_progress_rate"],
-                "avg_first_mistake": sm["avg_first_mistake"],
-                "avg_entropy": sm["avg_action_entropy"],
+                "final_distance": sm["avg_final_distance"],
+                "best_distance": sm["avg_best_distance"],
+                "avg_first_suboptimal": sm["avg_first_suboptimal_step"],
+                "avg_attempt_entropy": sm["avg_attempt_entropy"],
             })
         rows.append(row)
 
@@ -582,18 +867,24 @@ def print_comparison(results: list[dict], optimal_sequence: list[str],
 
     metrics = [
         ("Success rate", "success_rate", lambda v: f"{v:.0%}"),
+        ("Exact action rate", "exact_action", lambda v: f"{v:.1%}"),
+        ("Parseable action rate", "parseable", lambda v: f"{v:.1%}"),
         ("Parse failure rate", "parse_fail", lambda v: f"{v:.1%}"),
         ("Illegal action rate", "illegal", lambda v: f"{v:.1%}"),
+        ("Legal action rate", "legal", lambda v: f"{v:.1%}"),
         ("Optimal rate", "optimal_rate", lambda v: f"{v:.0%}"),
-        ("Avg efficiency", "avg_efficiency", lambda v: f"{v:.2f}"),
-        ("Avg wasted actions", "avg_wasted", lambda v: f"{v:.1f}"),
+        ("Efficiency (success)", "success_efficiency", lambda v: _fmt_optional(v, lambda x: f"{x:.2f}")),
+        ("Success-weighted eff.", "success_weighted_efficiency", lambda v: f"{v:.2f}"),
+        ("Excess steps (success)", "avg_excess_steps", lambda v: _fmt_optional(v, lambda x: f"{x:.1f}")),
         ("Avg total regret", "avg_regret", lambda v: f"{v:.1f}"),
         ("Avg progress rate", "progress_rate", lambda v: f"{v:.2f}"),
-        ("Avg first mistake", "avg_first_mistake", lambda v: _fmt_optional(v, lambda x: f"step {x:.1f}")),
-        ("Avg action entropy", "avg_entropy", lambda v: f"{v:.2f} bits"),
-        ("Loop rate", "loop_rate", lambda v: f"{v:.0%}"),
-        ("Wasted loop steps", "wasted_loop_steps", lambda v: f"{v}"),
-        ("Deterministic", "deterministic", lambda v: "yes" if v else "no"),
+        ("Avg final distance", "final_distance", lambda v: f"{v:.1f}"),
+        ("Avg best distance", "best_distance", lambda v: f"{v:.1f}"),
+        ("First suboptimal", "avg_first_suboptimal", lambda v: _fmt_optional(v, lambda x: f"step {x:.1f}")),
+        ("Attempt diversity", "avg_attempt_entropy", lambda v: f"{v:.2f} bits"),
+        ("State-attempt loop rate", "loop_rate", lambda v: f"{v:.0%}"),
+        ("Repeated pair steps", "repeated_pair_steps", lambda v: f"{v}"),
+        ("All trajectories same", "identical_trajectories", lambda v: _fmt_optional(v, lambda x: "yes" if x else "no")),
     ]
 
     for label, key, fmt in metrics:
@@ -621,6 +912,8 @@ def generate_plots(log_data: dict, output_dir: Path, optimal_sequence: list[str]
     saved = []
 
     conditions = log_data["results"]
+    puzzle, _solver = get_puzzle_and_solver(log_data)
+    action_space = puzzle.get_action_space()
     agent_names = [c["agent_type"] for c in conditions]
     palette = ["#e74c3c", "#2ecc71", "#3498db", "#f1c40f", "#9b59b6", "#1abc9c"]
     colors = [palette[i % len(palette)] for i in range(len(conditions))]
@@ -630,7 +923,7 @@ def generate_plots(log_data: dict, output_dir: Path, optimal_sequence: list[str]
 
     # Success rate
     ax = axes[0]
-    pm_list = [primary_metrics(c) for c in conditions]
+    pm_list = [primary_metrics(c, action_space) for c in conditions]
     ax.bar(agent_names, [pm["success_rate"] for pm in pm_list], color=colors)
     ax.set_ylim(0, 1.1)
     ax.set_ylabel("Rate")
@@ -652,15 +945,17 @@ def generate_plots(log_data: dict, output_dir: Path, optimal_sequence: list[str]
     ax.set_title("Error Rates")
     ax.legend()
 
-    # Efficiency
+    # Success-weighted efficiency (failed episodes contribute zero)
     ax = axes[2]
     dq_list = [decision_quality_summary(c, optimal_sequence) for c in conditions]
-    ax.bar(agent_names, [dq["avg_efficiency"] for dq in dq_list], color=colors)
+    efficiency_values = [dq["success_weighted_efficiency"] for dq in dq_list]
+    ax.bar(agent_names, efficiency_values, color=colors)
     ax.set_ylim(0, 1.1)
-    ax.set_ylabel("Efficiency (1.0 = optimal)")
-    ax.set_title("Decision Efficiency")
+    ax.set_ylabel("Success-weighted efficiency")
+    ax.set_title("Success and Path Efficiency")
     for i, dq in enumerate(dq_list):
-        ax.text(i, dq["avg_efficiency"] + 0.02, f"{dq['avg_efficiency']:.2f}", ha="center")
+        value = dq["success_weighted_efficiency"]
+        ax.text(i, value + 0.02, f"{value:.2f}", ha="center")
 
     plt.tight_layout()
     path = output_dir / "comparison_overview.png"
@@ -719,11 +1014,17 @@ def main():
     parser = argparse.ArgumentParser(description="Analyze experiment logs")
     parser.add_argument("log_file", nargs="?", help="Path to experiment JSON log (default: most recent)")
     parser.add_argument("--all", action="store_true", help="Analyze all logs")
+    parser.add_argument("--manifest", type=Path, help="Analyze exactly the logs selected by a run manifest")
     parser.add_argument("--no-plots", action="store_true", help="Skip plot generation")
     args = parser.parse_args()
 
-    if args.all:
-        log_files = sorted(LOG_DIR.glob("experiment_*.json"))
+    if args.manifest and (args.all or args.log_file):
+        parser.error("--manifest cannot be combined with --all or a log path")
+
+    if args.manifest:
+        _manifest, log_files = manifest_log_paths(args.manifest)
+    elif args.all:
+        log_files = sorted(LOG_DIR.rglob("experiment_*.json"))
         if not log_files:
             print("No experiment logs found.")
             sys.exit(1)
@@ -738,7 +1039,7 @@ def main():
         print_analysis(log_data)
 
         if not args.no_plots:
-            plot_dir = LOG_DIR / "plots" / log_path.stem
+            plot_dir = log_path.parent / "plots" / log_path.stem
             optimal_seq = get_optimal_sequence(log_data)
             saved = generate_plots(log_data, plot_dir, optimal_seq)
             print(f"\n  Plots saved to: {plot_dir}/")

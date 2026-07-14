@@ -1,94 +1,77 @@
-"""Constrained agents — uses Outlines constraints to guarantee valid actions.
+"""Choice-constrained agents with explicitly controlled constraint tightness."""
 
-Two active variants:
-- ConstrainedAgent: uses Choice() to pick from a flat list of valid action strings.
-  Mechanism: FSM-based logit masking.
-  
-- ConstrainedRegexAgent: uses Regex() with a flat alternation pattern (functionally
-  equivalent to Choice). Mechanism: FSM-based logit masking.
-"""
+from typing import Literal
 
 import outlines
-from outlines.types import Choice
-from outlines.types.dsl import Regex
 from llama_cpp import Llama
+from outlines.types import Choice
 
 from agents.base import Agent, AgentResult
 from agents.unconstrained import HISTORY_WINDOW, PROMPT_TEMPLATE, format_history
-from environment.action_format import build_regex
+from config import LOCAL_GENERATION_SETTINGS
 
 
-class ConstrainedAgent(Agent):
-    """Agent that uses constrained decoding via Outlines.
+ChoiceScope = Literal["canonical", "state_valid"]
 
-    The output is guaranteed to be one of the valid actions —
-    parse failures and illegal actions are impossible by construction.
-    A new Choice constraint is built each turn from the current valid actions.
+
+class ChoiceAgent(Agent):
+    """Constrain generation to either canonical or currently valid actions.
+
+    ``canonical`` constrains output to the puzzle-wide action space. It
+    guarantees exact parseability while leaving state legality to the model.
+    ``state_valid`` constrains output to the actions valid in the current state,
+    guaranteeing both exact parseability and legality.
+
+    Both conditions use the same prompt, model, Outlines ``Choice`` mechanism,
+    and sampling settings. Only the set supplied to the constraint changes.
     """
 
-    def __init__(self, llm: Llama):
+    def __init__(self, llm: Llama, scope: ChoiceScope):
+        if scope not in ("canonical", "state_valid"):
+            raise ValueError(f"Unknown Choice constraint scope: {scope!r}")
+        self.llm = llm
         self.model = outlines.from_llamacpp(llm)
+        self.scope = scope
         self.recent_actions: list[str] = []
 
-    def act(self, observation: str, valid_actions: list[str]) -> AgentResult:
+    def act(
+        self,
+        observation: str,
+        valid_actions: list[str],
+        action_space: list[str] | None = None,
+    ) -> AgentResult:
         prompt = PROMPT_TEMPLATE.format(
             observation=observation,
             history_section=format_history(self.recent_actions[-HISTORY_WINDOW:]),
             valid_actions=", ".join(valid_actions),
         )
 
-        # Build a new generator each turn with the current valid actions
-        generator = outlines.Generator(self.model, Choice(valid_actions))
-        raw_output = generator(prompt)
+        if self.scope == "canonical":
+            if action_space is None:
+                raise ValueError(
+                    "Canonical Choice requires the puzzle-wide action_space"
+                )
+            constraint_actions = action_space
+        else:
+            constraint_actions = valid_actions
 
-        self.recent_actions.append(raw_output)
-
-        return AgentResult(
-            raw_output=raw_output,
-            parsed_action=raw_output,
-            was_legal=True,
-        )
-
-    def reset(self) -> None:
-        self.recent_actions = []
-
-
-class ConstrainedRegexAgent(Agent):
-    """Agent that uses Outlines Regex constraint for parameterized actions.
-
-    Like ConstrainedAgent, the output is guaranteed to be one of the valid
-    actions. The difference is the constraint mechanism: instead of Choice
-    (which picks from a flat list), Regex forces the model to generate tokens
-    that match a regex pattern built from the valid actions.
-
-    With parameterized actions like "use key on chest", the model generates
-    "use " first, then the constraint narrows the continuation to valid
-    parameters — this is the key structural difference from Choice.
-    """
-
-    def __init__(self, llm: Llama):
-        self.model = outlines.from_llamacpp(llm)
-        self.recent_actions: list[str] = []
-
-    def act(self, observation: str, valid_actions: list[str]) -> AgentResult:
-        prompt = PROMPT_TEMPLATE.format(
-            observation=observation,
-            history_section=format_history(self.recent_actions[-HISTORY_WINDOW:]),
-            valid_actions=", ".join(valid_actions),
-        )
-
-        # Build a regex pattern that matches exactly the valid actions
-        pattern = build_regex(valid_actions)
-        generator = outlines.Generator(self.model, Regex(pattern))
-        raw_output = generator(prompt)
-
-        self.recent_actions.append(raw_output)
+        generator = outlines.Generator(self.model, Choice(constraint_actions))
+        raw_output = generator(prompt, **LOCAL_GENERATION_SETTINGS)
+        was_legal = raw_output in valid_actions
+        if was_legal:
+            # Match the unconstrained condition's history semantics: the prompt
+            # records actions applied to the environment, not failed attempts.
+            self.recent_actions.append(raw_output)
 
         return AgentResult(
             raw_output=raw_output,
             parsed_action=raw_output,
-            was_legal=True,
+            was_legal=was_legal,
+            parse_method="exact",
+            was_exact=True,
         )
 
-    def reset(self) -> None:
+    def reset(self, seed: int | None = None) -> None:
         self.recent_actions = []
+        if seed is not None:
+            self.llm.set_seed(seed)
