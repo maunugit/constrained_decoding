@@ -161,7 +161,10 @@ def parse_args() -> argparse.Namespace:
         "--model",
         type=str,
         default=ANTHROPIC_MODEL,
-        help="Anthropic model name. Defaults to ANTHROPIC_MODEL from .env.",
+        help=(
+            "Anthropic model name. Defaults to the pinned claude-sonnet-4-6; "
+            "ANTHROPIC_MODEL may override it."
+        ),
     )
     parser.add_argument(
         "--max-tokens",
@@ -240,7 +243,7 @@ def main() -> None:
     if not ANTHROPIC_API_KEY:
         raise SystemExit("ANTHROPIC_API_KEY is missing. Add it to .env or export it before running.")
     if not args.model:
-        raise SystemExit("ANTHROPIC_MODEL is missing. Add it to .env or pass --model.")
+        raise SystemExit("Anthropic model is empty. Set ANTHROPIC_MODEL or pass --model.")
 
     puzzles = resolve_puzzle_selection(args.puzzle)
 

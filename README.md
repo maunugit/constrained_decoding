@@ -220,8 +220,11 @@ For the optional Anthropic API baseline, set these in a local `.env` file:
 
 ```text
 ANTHROPIC_API_KEY=...
-ANTHROPIC_MODEL=...
 ```
+
+The API baseline is pinned by default to `claude-sonnet-4-6`. The final command
+also passes this model ID explicitly; `ANTHROPIC_MODEL` remains available only
+as an intentional override.
 
 Experiment logs include model repo, model file, context length, backend, generation settings, prompt version/text, parser version and scope, the puzzle-wide action space, history window, hardware note, puzzle family, action representation, constraint type and scope, the guarantees of each condition, episode count, and max step budget. Per-step and summary records distinguish exact canonical output, parser recovery, true parse failure, recognized-but-illegal action, and applied legal action.
 
@@ -244,35 +247,138 @@ instead of silently using a later puzzle implementation. Unknown puzzles now
 fail analysis rather than falling back to another environment. Legacy logs
 without snapshots remain available for exploratory analysis but emit a warning.
 
-For final experiments, first commit the intended source and then write the run
-directly to a versioned artifact directory:
+### Final experiment runbook
+
+The frozen final design uses 20 episodes per condition and fresh local-model
+seeds `10000` through `10019`. The same seed block is used for the 7B and 72B
+models. With nine active puzzle renderings and three model-backed conditions,
+one model command runs `20 x 9 x 3 = 540` episodes. The random baseline is run
+once separately rather than duplicated inside both model runs.
+
+First commit the definitive source, tag that commit, and check out the tag on
+the experiment machine. Final output should initially be written outside the
+Git checkout. Otherwise the first artifact run makes the worktree dirty and a
+subsequent `--require-clean` command will refuse to start.
+
+```bash
+git status --short                  # must print nothing
+git describe --tags --exact-match   # should print thesis-experiments-v1
+
+export FINAL_ROOT="$HOME/constrained_agents_final_thesis-experiments-v1"
+mkdir -p "$FINAL_ROOT"
+```
+
+On an NVIDIA Vast.ai machine, install the locked environment and rebuild the
+locked `llama-cpp-python` version with CUDA support. This follows the upstream
+[`GGML_CUDA` installation method](https://github.com/abetlen/llama-cpp-python#cuda).
+
+```bash
+uv sync --frozen
+
+CMAKE_ARGS="-DGGML_CUDA=on" \
+uv pip install --reinstall --no-cache llama-cpp-python==0.3.16
+
+nvidia-smi
+uv run pytest tests/ -q
+git status --short                  # must still print nothing
+```
+
+Before the paid full run, use a non-final seed for one 72B smoke episode. This
+also downloads and checksums the model before the long benchmark starts:
+
+```bash
+MODEL_REPO=bartowski/Qwen2.5-72B-Instruct-GGUF \
+MODEL_FILE=Qwen2.5-72B-Instruct-Q4_K_M.gguf \
+MODEL_REVISION=d43fd973131bce821f41e2df3c78c6fe15c5627a \
+MODEL_LOCAL_PATH= \
+MODEL_CTX=2048 \
+uv run python run_experiment.py \
+  --puzzle easy_linear_flat \
+  --episodes 1 \
+  --model-seed 900000 \
+  --run-name vast-72b-smoke
+```
+
+Run the final Qwen2.5-7B experiment:
+
+```bash
+MODEL_REPO=bartowski/Qwen2.5-7B-Instruct-GGUF \
+MODEL_FILE=Qwen2.5-7B-Instruct-Q4_K_M.gguf \
+MODEL_REVISION=8911e8a47f92bac19d6f5c64a2e2095bd2f7d031 \
+MODEL_LOCAL_PATH= \
+MODEL_CTX=2048 \
+uv run python run_experiment.py \
+  --puzzle all \
+  --episodes 20 \
+  --model-seed 10000 \
+  --require-clean \
+  --hardware-note "Vast.ai NVIDIA GPU; CUDA" \
+  --output-dir "$FINAL_ROOT/final_qwen2.5_7b_q4km"
+```
+
+Run the matching Qwen2.5-72B experiment. Q4_K_M is a single approximately
+47.4 GB GGUF; an 80 GB GPU is recommended so the model and runtime overhead fit
+comfortably in VRAM.
+
+```bash
+MODEL_REPO=bartowski/Qwen2.5-72B-Instruct-GGUF \
+MODEL_FILE=Qwen2.5-72B-Instruct-Q4_K_M.gguf \
+MODEL_REVISION=d43fd973131bce821f41e2df3c78c6fe15c5627a \
+MODEL_LOCAL_PATH= \
+MODEL_CTX=2048 \
+uv run python run_experiment.py \
+  --puzzle all \
+  --episodes 20 \
+  --model-seed 10000 \
+  --require-clean \
+  --hardware-note "Vast.ai NVIDIA 80GB GPU; CUDA" \
+  --output-dir "$FINAL_ROOT/final_qwen2.5_72b_q4km"
+```
+
+Run the random valid-action baseline separately. It does not load a model and
+can be run locally without renting a GPU:
 
 ```bash
 uv run python run_experiment.py \
   --puzzle all \
-  --episodes 100 \
-  --model-seed 123 \
-  --include-random \
+  --episodes 20 \
+  --random-only \
+  --random-seed 20000 \
   --require-clean \
-  --output-dir artifacts/final_qwen7b
+  --output-dir "$FINAL_ROOT/final_random_valid"
+```
+
+Run the optional pinned Claude Sonnet 4.6 unconstrained reference separately:
+
+```bash
+uv run python run_anthropic.py \
+  --puzzle all \
+  --episodes 20 \
+  --model claude-sonnet-4-6 \
+  --require-clean \
+  --output-dir "$FINAL_ROOT/final_claude_sonnet_4_6"
 ```
 
 The runner writes an immutable-selection manifest containing the exact relative
-log paths and their checksums. Use that emitted manifest—not `--all` or a manual
-glob—for final tables:
+log paths and their checksums. Use the manifest inside each final run directory,
+not `--all` or a directory-wide log glob, for final tables. For example:
 
 ```bash
+MANIFEST=$(find "$FINAL_ROOT/final_qwen2.5_7b_q4km" \
+  -maxdepth 1 -name 'run_manifest_*.json' -print -quit)
+
 uv run python export_results.py \
-  --manifest artifacts/final_qwen7b/run_manifest_<run-id>.json \
+  --manifest "$MANIFEST" \
   --format both \
-  --output-dir artifacts/final_qwen7b/exports
+  --output-dir "$FINAL_ROOT/final_qwen2.5_7b_q4km/exports"
 ```
 
 The exporter verifies every selected log and creates an additional export
-manifest containing the input and output checksums. Commit the complete final
-artifact directory or publish it in the thesis data release. The dated run
-directories under `logs/` remain ignored and should be treated as the workspace
-for pilots and smoke runs.
+manifest containing the input and output checksums. After every run and export
+is complete, copy the complete final directories into `artifacts/`, verify the
+checksums again through their manifests, and commit or publish them unchanged as
+the thesis data release. The dated directories under `logs/` remain ignored and
+are only for pilots and smoke runs.
 
 Local generation settings are passed explicitly rather than inherited from
 llama.cpp defaults. A deterministic schedule (`base seed + episode index`) is
