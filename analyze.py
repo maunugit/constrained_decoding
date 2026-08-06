@@ -54,7 +54,7 @@ PUZZLE_REGISTRY: dict[str, type[Puzzle]] = {
     "hard_planning_flat": HardPlanningFlatPuzzle,
 }
 
-# Cache solved puzzles so we don't re-solve for every episode
+# Cache solved puzzles so it's not needed to re-solve for every episode
 _solver_cache: dict[str, tuple] = {}
 _warned_unversioned_puzzles: set[str] = set()
 
@@ -118,9 +118,7 @@ def get_optimal_sequence(log_data: dict) -> list[str]:
     return puzzle.optimal_sequence
 
 
-# ---------------------------------------------------------------------------
-# Data loading
-# ---------------------------------------------------------------------------
+# --- Data loading ---
 
 def load_log(path: Path) -> dict:
     with open(path) as f:
@@ -135,9 +133,7 @@ def find_latest_log() -> Path:
         sys.exit(1)
 
 
-# ---------------------------------------------------------------------------
-# Primary metrics (per condition)
-# ---------------------------------------------------------------------------
+# --- Primary metrics (per condition) ---
 
 def primary_metrics(condition: dict, action_space: list[str] | None = None) -> dict:
     """Compute exactness, parseability, legality, and success metrics.
@@ -215,9 +211,7 @@ def primary_metrics(condition: dict, action_space: list[str] | None = None) -> d
     }
 
 
-# ---------------------------------------------------------------------------
-# Secondary metrics
-# ---------------------------------------------------------------------------
+# --- Secondary metrics ---
 
 def steps_to_completion(episodes: list[dict]) -> list[int]:
     """Return list of step counts for successful episodes."""
@@ -392,9 +386,7 @@ def decision_quality_summary(condition: dict, optimal_sequence: list[str]) -> di
     }
 
 
-# ---------------------------------------------------------------------------
-# Solver-based metrics (regret, progress, recovery, distance, attempt diversity)
-# ---------------------------------------------------------------------------
+# --- Solver-based metrics (regret, progress, recovery, distance, attempt diversity) ---
 
 def replay_episode_states(episode: dict, puzzle: Puzzle) -> list:
     """Replay an episode through the puzzle to reconstruct the sequence of states.
@@ -549,7 +541,10 @@ def solver_episode_metrics(episode: dict, puzzle: Puzzle, solver: SolverResult) 
 
 
 def _shannon_entropy(attempts: list[str]) -> float:
-    """Compute Shannon entropy of labels within one attempt sequence."""
+    """
+    Compute Shannon entropy of labels within one attempt sequence.
+    Formula being = -∑i(p(i)×log2(p(i)))
+    """
     if not attempts:
         return 0.0
     counts = Counter(attempts)
@@ -614,9 +609,7 @@ def solver_condition_summary(condition: dict, puzzle: Puzzle, solver: SolverResu
     }
 
 
-# ---------------------------------------------------------------------------
-# Full-attempt trajectory diversity
-# ---------------------------------------------------------------------------
+# --- Full-attempt trajectory diversity ---
 
 def check_determinism(condition: dict) -> dict:
     """Measure diversity of full attempt trajectories across episodes.
@@ -649,9 +642,7 @@ def check_determinism(condition: dict) -> dict:
     }
 
 
-# ---------------------------------------------------------------------------
-# Action frequency
-# ---------------------------------------------------------------------------
+# --- Action frequency ---
 
 def action_frequency(condition: dict) -> Counter:
     """Count how often each action was taken across all episodes."""
@@ -663,9 +654,7 @@ def action_frequency(condition: dict) -> Counter:
     return counts
 
 
-# ---------------------------------------------------------------------------
-# Printing
-# ---------------------------------------------------------------------------
+# --- Printing ---
 
 def print_analysis(log_data: dict) -> None:
     """Print full analysis to terminal."""
@@ -896,9 +885,7 @@ def print_comparison(results: list[dict], optimal_sequence: list[str],
         print()
 
 
-# ---------------------------------------------------------------------------
-# Plots
-# ---------------------------------------------------------------------------
+# --- Plots ---
 
 def generate_plots(log_data: dict, output_dir: Path, optimal_sequence: list[str]) -> list[Path]:
     """Generate comparison plots and save to output_dir."""
@@ -1006,9 +993,7 @@ def generate_plots(log_data: dict, output_dir: Path, optimal_sequence: list[str]
     return saved
 
 
-# ---------------------------------------------------------------------------
-# Main
-# ---------------------------------------------------------------------------
+# --- Main ---
 
 def main():
     parser = argparse.ArgumentParser(description="Analyze experiment logs")
