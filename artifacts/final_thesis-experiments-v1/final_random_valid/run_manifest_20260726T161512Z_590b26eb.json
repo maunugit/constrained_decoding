@@ -1,0 +1,118 @@
+{
+  "schema_version": "final_run_manifest_v1",
+  "run_id": "20260726T161512Z_590b26eb",
+  "created_at_utc": "2026-07-26T16:15:13.015785Z",
+  "status": "complete",
+  "selection_policy": "exact_files_only",
+  "intended_comparisons": [
+    "random_valid_baseline"
+  ],
+  "conditions": [
+    "random_valid"
+  ],
+  "puzzles": [
+    "easy_linear_flat",
+    "easy_linear_param",
+    "medium_branching_flat",
+    "medium_branching_param",
+    "medium_backtracking_flat",
+    "medium_backtracking_param",
+    "moderate_legality_flat",
+    "moderate_legality_param",
+    "hard_planning_flat"
+  ],
+  "provenance": {
+    "schema_version": "experiment_provenance_v1",
+    "run_id": "20260726T161512Z_590b26eb",
+    "started_at_utc": "2026-07-26T16:15:12.550931Z",
+    "git": {
+      "commit": "31a19146d5163744a579594a2904942830a3a693",
+      "dirty": false,
+      "status_porcelain": []
+    },
+    "dependency_lock": {
+      "path": "uv.lock",
+      "sha256": "dd69e430865cf774878a6de7bd7b83cb8558deee0281b4e51d7053aa39e05f20"
+    },
+    "python": "3.12.13",
+    "argv": [
+      "run_experiment.py",
+      "--puzzle",
+      "all",
+      "--episodes",
+      "20",
+      "--max-steps",
+      "50",
+      "--random-only",
+      "--random-seed",
+      "20000",
+      "--require-clean",
+      "--hardware-note",
+      "Apple M4 MacBook Air; Python random baseline; no model",
+      "--output-dir",
+      "/Users/maunu/constrained_agents_final_thesis-experiments-v1/final_random_valid"
+    ],
+    "parsed_arguments": {
+      "episodes": 20,
+      "max_steps": 50,
+      "puzzle": "all",
+      "include_random": false,
+      "random_only": true,
+      "model_seed": 123,
+      "random_seed": 20000,
+      "hardware_note": "Apple M4 MacBook Air; Python random baseline; no model",
+      "output_dir": "/Users/maunu/constrained_agents_final_thesis-experiments-v1/final_random_valid",
+      "run_name": null,
+      "manifest": null,
+      "require_clean": true
+    }
+  },
+  "model_artifact": null,
+  "log_files": [
+    {
+      "path": "experiment_20260726T161512Z_590b26eb_easy_linear_flat.json",
+      "puzzle_name": "easy_linear_flat",
+      "sha256": "5093ccb6b5153312ad5cf75569bac3528bb841a3b3f2f0f4ec058cb1020d4f1c"
+    },
+    {
+      "path": "experiment_20260726T161512Z_590b26eb_easy_linear_param.json",
+      "puzzle_name": "easy_linear_param",
+      "sha256": "913787a3bc0459baeed38aa91c0e4a7ad0f458fd0031330c7e65001f6b3eca3e"
+    },
+    {
+      "path": "experiment_20260726T161512Z_590b26eb_medium_branching_flat.json",
+      "puzzle_name": "medium_branching_flat",
+      "sha256": "b5268f79352c9cde355027bd4291b53f105ca8608f532ca779a183c84901ae86"
+    },
+    {
+      "path": "experiment_20260726T161512Z_590b26eb_medium_branching_param.json",
+      "puzzle_name": "medium_branching_param",
+      "sha256": "60a99e99e24cca3591b254cade724908bec2603fd379d28a9e711959417d5697"
+    },
+    {
+      "path": "experiment_20260726T161512Z_590b26eb_medium_backtracking_flat.json",
+      "puzzle_name": "medium_backtracking_flat",
+      "sha256": "f165cd96cf31cb190df383dd75114ef9c7d5ba3445c5f8fba972f1a19e5a9a67"
+    },
+    {
+      "path": "experiment_20260726T161512Z_590b26eb_medium_backtracking_param.json",
+      "puzzle_name": "medium_backtracking_param",
+      "sha256": "efcb0f425b726b19bcd9f5a1bc5fb131afe4f68a71901bed3fbe2a57936a884b"
+    },
+    {
+      "path": "experiment_20260726T161512Z_590b26eb_moderate_legality_flat.json",
+      "puzzle_name": "moderate_legality_flat",
+      "sha256": "0d1157b287df639b3e8ee4692e83adcfb65c2693cf6db0eea800efc8d7f40502"
+    },
+    {
+      "path": "experiment_20260726T161512Z_590b26eb_moderate_legality_param.json",
+      "puzzle_name": "moderate_legality_param",
+      "sha256": "ff1f69e40eda18f6d25753f5f30df0d36be8215bd17fb4972326afaa7f31e73d"
+    },
+    {
+      "path": "experiment_20260726T161512Z_590b26eb_hard_planning_flat.json",
+      "puzzle_name": "hard_planning_flat",
+      "sha256": "f1f31af325468233768706d13559632886aa5a71ea6e481f0fb8c4b83923e3aa"
+    }
+  ]
+}

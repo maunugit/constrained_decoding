@@ -12,6 +12,8 @@ wheels/
 # Environment variables
 .env
 
+
+
 # Experiment logs
 logs/
 
@@ -24,9 +26,17 @@ models/
 # Tool/agent local state
 AGENTS.md
 .claude/
+methodology.md
 
 # Local experiment history
 legacy/
 
 # Test/cache directories
 .pytest_cache/
+
+# Personal thesis drafts (kept locally, not part of the experiment code)
+current_thesis_status.md
+thesis_*.md
+
+# Local snapshot copy of the repository (duplicates git tag thesis-experiments-v1)
+constrained_agents_thesis_v1/

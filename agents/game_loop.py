@@ -5,6 +5,11 @@ from dataclasses import dataclass, field
 from agents.base import Agent, AgentResult
 from environment.puzzle_base import Puzzle
 
+# Experiment 2 environment feedback, shown after a failed attempt only.
+FEEDBACK_VERSION = "env_feedback_v1"
+FEEDBACK_PARSE_FAILURE = "Your last response was not a recognised action."
+FEEDBACK_ILLEGAL = 'Your last action "{action}" is not possible right now.'
+
 
 @dataclass
 class StepRecord:
@@ -19,9 +24,11 @@ class StepRecord:
     was_exact_action: bool = False
     was_parseable: bool = False
     was_legal: bool = False
+    # Experiment 2 only: None = feedback disabled; "" = enabled but none shown.
+    environment_feedback: str | None = None
 
     def to_dict(self) -> dict:
-        return {
+        record = {
             "step_number": self.step_number,
             "observation": self.observation,
             "valid_actions": self.valid_actions,
@@ -35,6 +42,9 @@ class StepRecord:
             "reward": self.reward,
             "done": self.done,
         }
+        if self.environment_feedback is not None:
+            record["environment_feedback"] = self.environment_feedback
+        return record
 
 
 @dataclass
@@ -74,18 +84,27 @@ def run_episode(
     puzzle: Puzzle,
     max_steps: int = 50,
     seed: int | None = None,
+    env_feedback: bool = False,
 ) -> EpisodeResult:
-    """Run one episode: agent plays the puzzle until done or max_steps reached."""
+    """Run one episode: agent plays the puzzle until done or max_steps reached.
+
+    With ``env_feedback`` (Experiment 2), a one-line environment message about
+    the previous attempt is appended to the observation the agent receives
+    after a parse failure or an illegal action. The logged ``observation``
+    stays the raw environment text; the message is logged separately.
+    """
     agent.reset(seed=seed)
     state = puzzle.create_initial_state()
     action_space = puzzle.get_action_space()
     result = EpisodeResult(puzzle_name=puzzle.name, episode_seed=seed)
 
+    feedback = ""
     for step_num in range(1, max_steps + 1):
         observation = puzzle.get_observation(state)
         valid_actions = puzzle.get_valid_actions(state)
+        shown_observation = f"{observation}\n{feedback}" if feedback else observation
 
-        agent_result = agent.act(observation, valid_actions, action_space)
+        agent_result = agent.act(shown_observation, valid_actions, action_space)
 
         parsed_action = agent_result.parsed_action
         was_parseable = parsed_action is not None
@@ -135,7 +154,16 @@ def run_episode(
             was_exact_action=was_exact_action,
             was_parseable=was_parseable,
             was_legal=was_legal,
+            environment_feedback=feedback if env_feedback else None,
         ))
+
+        if env_feedback:
+            if not was_parseable:
+                feedback = FEEDBACK_PARSE_FAILURE
+            elif not was_legal:
+                feedback = FEEDBACK_ILLEGAL.format(action=parsed_action)
+            else:
+                feedback = ""
 
         if done:
             result.success = True

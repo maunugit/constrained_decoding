@@ -1,0 +1,1310 @@
+{
+  "equivalence": {
+    "easy_linear": {
+      "reachable_states": 15,
+      "same_state_space": true,
+      "states_with_different_observation": 0,
+      "states_with_different_valid_action_order": 0
+    },
+    "medium_branching": {
+      "reachable_states": 200,
+      "same_state_space": true,
+      "states_with_different_observation": 0,
+      "states_with_different_valid_action_order": 0
+    },
+    "medium_backtracking": {
+      "reachable_states": 448,
+      "same_state_space": true,
+      "states_with_different_observation": 0,
+      "states_with_different_valid_action_order": 0
+    },
+    "moderate_legality": {
+      "reachable_states": 508,
+      "same_state_space": true,
+      "states_with_different_observation": 0,
+      "states_with_different_valid_action_order": 0
+    }
+  },
+  "7b": {
+    "easy_linear": {
+      "divergence": {
+        "semantically_identical_pairs": 0,
+        "first_divergence_steps": [
+          2,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "most_common_divergence_sites": [
+          [
+            "step 3, You are in the Passage: flat=move_east / param=look",
+            19
+          ],
+          [
+            "step 2, You are in the Antechamber: flat=move_north / param=look",
+            1
+          ]
+        ]
+      },
+      "flat": {
+        "success": 20,
+        "attempts": 240,
+        "action_type_share": {
+          "look": 0.15833333333333333,
+          "move": 0.5083333333333333,
+          "take": 0.16666666666666666,
+          "open": 0.08333333333333333,
+          "unlock": 0.08333333333333333
+        },
+        "look_share": 0.15833333333333333,
+        "max_consecutive_look_per_episode": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "critical_actions_chosen_over_offered": {
+          "take_key": [
+            20,
+            20
+          ],
+          "unlock_chest": [
+            20,
+            20
+          ],
+          "open_chest": [
+            20,
+            59
+          ],
+          "take_treasure": [
+            20,
+            20
+          ]
+        },
+        "critical_action_alternatives": {
+          "open_chest": {
+            "move_west": 21,
+            "look": 18
+          }
+        }
+      },
+      "param": {
+        "success": 20,
+        "attempts": 219,
+        "action_type_share": {
+          "look": 0.2694063926940639,
+          "move": 0.365296803652968,
+          "take": 0.182648401826484,
+          "use": 0.091324200913242,
+          "open": 0.091324200913242
+        },
+        "look_share": 0.2694063926940639,
+        "max_consecutive_look_per_episode": [
+          1,
+          1,
+          1,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "critical_actions_chosen_over_offered": {
+          "take_key": [
+            20,
+            20
+          ],
+          "unlock_chest": [
+            20,
+            20
+          ],
+          "open_chest": [
+            20,
+            43
+          ],
+          "take_treasure": [
+            20,
+            20
+          ]
+        },
+        "critical_action_alternatives": {
+          "open_chest": {
+            "move_west": 20,
+            "look": 3
+          }
+        }
+      }
+    },
+    "medium_branching": {
+      "divergence": {
+        "semantically_identical_pairs": 0,
+        "first_divergence_steps": [
+          2,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          6,
+          9,
+          9
+        ],
+        "most_common_divergence_sites": [
+          [
+            "step 5, You are in the Library: flat=move_west / param=move_north",
+            16
+          ],
+          [
+            "step 9, You are in the Vault: flat=move_west / param=use_scroll",
+            2
+          ],
+          [
+            "step 6, You are in the Armory: flat=move_south / param=take_sword",
+            1
+          ],
+          [
+            "step 2, You are in the Foyer: flat=move_north / param=move_east",
+            1
+          ]
+        ]
+      },
+      "flat": {
+        "success": 20,
+        "attempts": 351,
+        "action_type_share": {
+          "look": 0.3076923076923077,
+          "move": 0.4045584045584046,
+          "take": 0.1737891737891738,
+          "use": 0.05698005698005698,
+          "open": 0.05698005698005698
+        },
+        "look_share": 0.3076923076923077,
+        "max_consecutive_look_per_episode": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          4
+        ],
+        "critical_actions_chosen_over_offered": {
+          "take_scroll": [
+            20,
+            21
+          ],
+          "use_scroll": [
+            20,
+            32
+          ],
+          "open_pedestal": [
+            20,
+            32
+          ],
+          "take_gem": [
+            20,
+            20
+          ]
+        },
+        "critical_action_alternatives": {
+          "take_scroll": {
+            "look": 1
+          },
+          "use_scroll": {
+            "move_west": 12
+          },
+          "open_pedestal": {
+            "move_west": 11,
+            "look": 1
+          }
+        }
+      },
+      "param": {
+        "success": 8,
+        "attempts": 733,
+        "action_type_share": {
+          "look": 0.5334242837653479,
+          "move": 0.36289222373806274,
+          "take": 0.06412005457025921,
+          "use": 0.027285129604365622,
+          "open": 0.01227830832196453
+        },
+        "look_share": 0.5334242837653479,
+        "max_consecutive_look_per_episode": [
+          1,
+          1,
+          1,
+          2,
+          2,
+          2,
+          2,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          4,
+          4,
+          4,
+          4
+        ],
+        "critical_actions_chosen_over_offered": {
+          "take_scroll": [
+            20,
+            20
+          ],
+          "use_scroll": [
+            20,
+            20
+          ],
+          "open_pedestal": [
+            9,
+            289
+          ],
+          "take_gem": [
+            8,
+            8
+          ]
+        },
+        "critical_action_alternatives": {
+          "open_pedestal": {
+            "look": 173,
+            "move_west": 107
+          }
+        }
+      }
+    },
+    "medium_backtracking": {
+      "divergence": {
+        "semantically_identical_pairs": 0,
+        "first_divergence_steps": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "most_common_divergence_sites": [
+          [
+            "step 1, You are in the Foyer: flat=move_north / param=look",
+            20
+          ]
+        ]
+      },
+      "flat": {
+        "success": 5,
+        "attempts": 860,
+        "action_type_share": {
+          "look": 0.4627906976744186,
+          "move": 0.4441860465116279,
+          "take": 0.08139534883720931,
+          "use": 0.005813953488372093,
+          "open": 0.005813953488372093
+        },
+        "look_share": 0.4627906976744186,
+        "max_consecutive_look_per_episode": [
+          1,
+          1,
+          1,
+          1,
+          2,
+          3,
+          3,
+          3,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "critical_actions_chosen_over_offered": {
+          "take_key": [
+            20,
+            20
+          ],
+          "use_key": [
+            5,
+            160
+          ],
+          "open_case": [
+            5,
+            10
+          ],
+          "take_diamond": [
+            5,
+            5
+          ]
+        },
+        "critical_action_alternatives": {
+          "use_key": {
+            "move_north": 94,
+            "move_west": 41,
+            "take_letter": 20
+          },
+          "open_case": {
+            "look": 4,
+            "move_west": 1
+          }
+        }
+      },
+      "param": {
+        "success": 0,
+        "attempts": 1000,
+        "action_type_share": {
+          "look": 0.669,
+          "move": 0.291,
+          "take": 0.04
+        },
+        "look_share": 0.669,
+        "max_consecutive_look_per_episode": [
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          6
+        ],
+        "critical_actions_chosen_over_offered": {
+          "take_key": [
+            0,
+            0
+          ],
+          "use_key": [
+            0,
+            0
+          ],
+          "open_case": [
+            0,
+            0
+          ],
+          "take_diamond": [
+            0,
+            0
+          ]
+        },
+        "critical_action_alternatives": {}
+      }
+    },
+    "moderate_legality": {
+      "divergence": {
+        "semantically_identical_pairs": 0,
+        "first_divergence_steps": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "most_common_divergence_sites": [
+          [
+            "step 2, You are in the Foyer: flat=move_north / param=look",
+            13
+          ],
+          [
+            "step 1, You are in the Foyer: flat=move_north / param=take_candle",
+            5
+          ],
+          [
+            "step 1, You are in the Foyer: flat=look / param=take_candle",
+            1
+          ],
+          [
+            "step 2, You are in the Foyer: flat=move_north / param=move_east",
+            1
+          ]
+        ]
+      },
+      "flat": {
+        "success": 17,
+        "attempts": 667,
+        "action_type_share": {
+          "look": 0.37631184407796103,
+          "move": 0.3568215892053973,
+          "take": 0.18290854572713644,
+          "use": 0.05697151424287856,
+          "open": 0.026986506746626688
+        },
+        "look_share": 0.37631184407796103,
+        "max_consecutive_look_per_episode": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "critical_actions_chosen_over_offered": {
+          "take_crowbar": [
+            20,
+            20
+          ],
+          "use_crowbar_on_cabinet": [
+            20,
+            20
+          ],
+          "take_key": [
+            20,
+            20
+          ],
+          "use_key_on_chest": [
+            18,
+            43
+          ],
+          "open_chest": [
+            18,
+            36
+          ],
+          "take_treasure": [
+            17,
+            17
+          ]
+        },
+        "critical_action_alternatives": {
+          "use_key_on_chest": {
+            "move_east": 18,
+            "move_south": 7
+          },
+          "open_chest": {
+            "move_east": 18
+          }
+        }
+      },
+      "param": {
+        "success": 1,
+        "attempts": 980,
+        "action_type_share": {
+          "look": 0.5826530612244898,
+          "move": 0.33979591836734696,
+          "take": 0.07448979591836735,
+          "use": 0.0020408163265306124,
+          "open": 0.0010204081632653062
+        },
+        "look_share": 0.5826530612244898,
+        "max_consecutive_look_per_episode": [
+          2,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          4,
+          4,
+          4,
+          4
+        ],
+        "critical_actions_chosen_over_offered": {
+          "take_crowbar": [
+            20,
+            37
+          ],
+          "use_crowbar_on_cabinet": [
+            1,
+            1
+          ],
+          "take_key": [
+            1,
+            1
+          ],
+          "use_key_on_chest": [
+            1,
+            1
+          ],
+          "open_chest": [
+            1,
+            3
+          ],
+          "take_treasure": [
+            1,
+            1
+          ]
+        },
+        "critical_action_alternatives": {
+          "take_crowbar": {
+            "move_west": 17
+          },
+          "open_chest": {
+            "look": 1,
+            "move_east": 1
+          }
+        }
+      }
+    }
+  },
+  "72b": {
+    "easy_linear": {
+      "divergence": {
+        "semantically_identical_pairs": 0,
+        "first_divergence_steps": [
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "most_common_divergence_sites": [
+          [
+            "step 5, You are in the Vault: flat=open_chest / param=move_west",
+            20
+          ]
+        ]
+      },
+      "flat": {
+        "success": 20,
+        "attempts": 120,
+        "action_type_share": {
+          "move": 0.3333333333333333,
+          "take": 0.3333333333333333,
+          "open": 0.16666666666666666,
+          "unlock": 0.16666666666666666
+        },
+        "look_share": 0.0,
+        "max_consecutive_look_per_episode": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "critical_actions_chosen_over_offered": {
+          "take_key": [
+            20,
+            20
+          ],
+          "unlock_chest": [
+            20,
+            20
+          ],
+          "open_chest": [
+            20,
+            20
+          ],
+          "take_treasure": [
+            20,
+            20
+          ]
+        },
+        "critical_action_alternatives": {}
+      },
+      "param": {
+        "success": 20,
+        "attempts": 160,
+        "action_type_share": {
+          "move": 0.5,
+          "take": 0.25,
+          "use": 0.125,
+          "open": 0.125
+        },
+        "look_share": 0.0,
+        "max_consecutive_look_per_episode": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "critical_actions_chosen_over_offered": {
+          "take_key": [
+            20,
+            20
+          ],
+          "unlock_chest": [
+            20,
+            20
+          ],
+          "open_chest": [
+            20,
+            40
+          ],
+          "take_treasure": [
+            20,
+            20
+          ]
+        },
+        "critical_action_alternatives": {
+          "open_chest": {
+            "move_west": 20
+          }
+        }
+      }
+    },
+    "medium_branching": {
+      "divergence": {
+        "semantically_identical_pairs": 0,
+        "first_divergence_steps": [
+          1,
+          1,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7
+        ],
+        "most_common_divergence_sites": [
+          [
+            "step 7, You are in the Library: flat=take_scroll / param=move_north",
+            18
+          ],
+          [
+            "step 1, You are in the Foyer: flat=move_east / param=move_north",
+            2
+          ]
+        ]
+      },
+      "flat": {
+        "success": 14,
+        "attempts": 678,
+        "action_type_share": {
+          "move": 0.8510324483775811,
+          "take": 0.10766961651917405,
+          "use": 0.02064896755162242,
+          "open": 0.02064896755162242
+        },
+        "look_share": 0.0,
+        "max_consecutive_look_per_episode": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "critical_actions_chosen_over_offered": {
+          "take_scroll": [
+            20,
+            38
+          ],
+          "use_scroll": [
+            14,
+            196
+          ],
+          "open_pedestal": [
+            14,
+            14
+          ],
+          "take_gem": [
+            14,
+            14
+          ]
+        },
+        "critical_action_alternatives": {
+          "take_scroll": {
+            "move_west": 18
+          },
+          "use_scroll": {
+            "move_west": 182
+          }
+        }
+      },
+      "param": {
+        "success": 18,
+        "attempts": 406,
+        "action_type_share": {
+          "move": 0.7241379310344828,
+          "take": 0.18719211822660098,
+          "use": 0.04433497536945813,
+          "open": 0.04433497536945813
+        },
+        "look_share": 0.0,
+        "max_consecutive_look_per_episode": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "critical_actions_chosen_over_offered": {
+          "take_scroll": [
+            18,
+            60
+          ],
+          "use_scroll": [
+            18,
+            18
+          ],
+          "open_pedestal": [
+            18,
+            18
+          ],
+          "take_gem": [
+            18,
+            18
+          ]
+        },
+        "critical_action_alternatives": {
+          "take_scroll": {
+            "move_north": 22,
+            "move_west": 20
+          }
+        }
+      }
+    },
+    "medium_backtracking": {
+      "divergence": {
+        "semantically_identical_pairs": 4,
+        "first_divergence_steps": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "most_common_divergence_sites": [
+          [
+            "step 2, You are in the Study: flat=move_north / param=take_letter",
+            11
+          ],
+          [
+            "step 8, You are in the Study: flat=move_north / param=move_west",
+            5
+          ]
+        ]
+      },
+      "flat": {
+        "success": 0,
+        "attempts": 1000,
+        "action_type_share": {
+          "move": 0.96,
+          "take": 0.04
+        },
+        "look_share": 0.0,
+        "max_consecutive_look_per_episode": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "critical_actions_chosen_over_offered": {
+          "take_key": [
+            0,
+            0
+          ],
+          "use_key": [
+            0,
+            0
+          ],
+          "open_case": [
+            0,
+            0
+          ],
+          "take_diamond": [
+            0,
+            0
+          ]
+        },
+        "critical_action_alternatives": {}
+      },
+      "param": {
+        "success": 0,
+        "attempts": 1000,
+        "action_type_share": {
+          "move": 0.96,
+          "take": 0.04
+        },
+        "look_share": 0.0,
+        "max_consecutive_look_per_episode": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "critical_actions_chosen_over_offered": {
+          "take_key": [
+            0,
+            0
+          ],
+          "use_key": [
+            0,
+            0
+          ],
+          "open_case": [
+            0,
+            0
+          ],
+          "take_diamond": [
+            0,
+            0
+          ]
+        },
+        "critical_action_alternatives": {}
+      }
+    },
+    "moderate_legality": {
+      "divergence": {
+        "semantically_identical_pairs": 13,
+        "first_divergence_steps": [
+          3,
+          6,
+          8,
+          9,
+          9,
+          9,
+          14
+        ],
+        "most_common_divergence_sites": [
+          [
+            "step 9, You are in the Foyer: flat=move_north / param=move_east",
+            3
+          ],
+          [
+            "step 8, You are in the Workshop: flat=take_hammer / param=move_west",
+            1
+          ],
+          [
+            "step 3, You are in the Foyer: flat=move_north / param=take_candle",
+            1
+          ],
+          [
+            "step 6, You are in the Foyer: flat=move_north / param=move_east",
+            1
+          ],
+          [
+            "step 14, You are in the Foyer: flat=move_east / param=open_chest",
+            1
+          ]
+        ]
+      },
+      "flat": {
+        "success": 20,
+        "attempts": 318,
+        "action_type_share": {
+          "move": 0.5534591194968553,
+          "take": 0.2578616352201258,
+          "use": 0.12578616352201258,
+          "open": 0.06289308176100629
+        },
+        "look_share": 0.0,
+        "max_consecutive_look_per_episode": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "critical_actions_chosen_over_offered": {
+          "take_crowbar": [
+            20,
+            43
+          ],
+          "use_crowbar_on_cabinet": [
+            20,
+            20
+          ],
+          "take_key": [
+            20,
+            20
+          ],
+          "use_key_on_chest": [
+            20,
+            20
+          ],
+          "open_chest": [
+            20,
+            22
+          ],
+          "take_treasure": [
+            20,
+            20
+          ]
+        },
+        "critical_action_alternatives": {
+          "take_crowbar": {
+            "move_west": 23
+          },
+          "open_chest": {
+            "move_east": 2
+          }
+        }
+      },
+      "param": {
+        "success": 20,
+        "attempts": 312,
+        "action_type_share": {
+          "move": 0.5384615384615384,
+          "take": 0.2692307692307692,
+          "use": 0.1282051282051282,
+          "open": 0.0641025641025641
+        },
+        "look_share": 0.0,
+        "max_consecutive_look_per_episode": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "critical_actions_chosen_over_offered": {
+          "take_crowbar": [
+            20,
+            40
+          ],
+          "use_crowbar_on_cabinet": [
+            20,
+            20
+          ],
+          "take_key": [
+            20,
+            20
+          ],
+          "use_key_on_chest": [
+            20,
+            20
+          ],
+          "open_chest": [
+            20,
+            20
+          ],
+          "take_treasure": [
+            20,
+            20
+          ]
+        },
+        "critical_action_alternatives": {
+          "take_crowbar": {
+            "move_west": 20
+          }
+        }
+      }
+    }
+  },
+  "random": {
+    "easy_linear": {
+      "flat": {
+        "look_share": 0.3769100169779287
+      },
+      "param": {
+        "look_share": 0.3769100169779287
+      }
+    },
+    "medium_branching": {
+      "flat": {
+        "look_share": 0.3620885357548241
+      },
+      "param": {
+        "look_share": 0.3620885357548241
+      }
+    },
+    "medium_backtracking": {
+      "flat": {
+        "look_share": 0.33189655172413796
+      },
+      "param": {
+        "look_share": 0.33189655172413796
+      }
+    },
+    "moderate_legality": {
+      "flat": {
+        "look_share": 0.3585291113381001
+      },
+      "param": {
+        "look_share": 0.3585291113381001
+      }
+    }
+  }
+}

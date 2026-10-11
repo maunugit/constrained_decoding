@@ -100,10 +100,14 @@ class UnconstrainedAgent(Agent):
     but nothing prevents it from outputting invalid text.
     """
 
-    def __init__(self, llm: Llama):
+    # Class-level default so instances built without __init__ keep Experiment 1 behaviour.
+    prompt_variant = "exp1"
+
+    def __init__(self, llm: Llama, prompt_variant: str = "exp1"):
         self.llm = llm
         self.model = outlines.from_llamacpp(llm)
         self.generator = outlines.Generator(self.model)
+        self.prompt_variant = prompt_variant
         self.recent_actions: list[str] = []
 
     def act(
@@ -112,10 +116,15 @@ class UnconstrainedAgent(Agent):
         valid_actions: list[str],
         action_space: list[str] | None = None,
     ) -> AgentResult:
-        prompt = PROMPT_TEMPLATE.format(
-            observation=observation,
-            history_section=format_history(self.recent_actions[-HISTORY_WINDOW:]),
-            valid_actions=", ".join(valid_actions),
+        # Local import: agents.prompting reuses PROMPT_TEMPLATE from this module.
+        from agents.prompting import build_prompt
+
+        prompt = build_prompt(
+            self.prompt_variant,
+            observation,
+            valid_actions,
+            action_space,
+            self.recent_actions[-HISTORY_WINDOW:],
         )
 
         raw_output = self.generator(prompt, **LOCAL_GENERATION_SETTINGS)

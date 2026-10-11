@@ -59,7 +59,7 @@ uv run python run_experiment.py --puzzle easy_linear_flat --episodes 10 --model-
 ```
 
 ```bash
-uv run python run_experiment.py --puzzle medium_branching_flat --episodes 5 --model-seed 123 --run-name easy-pilot 2>/dev/null
+uv run python run_experiment.py --puzzle medium_branching_flat --episodes 5 --model-seed 123 --run-name branching-pilot 2>/dev/null
 ```
 
 Exploratory runs are automatically grouped by UTC date and invocation:
@@ -237,7 +237,10 @@ by all puzzle logs produced by `--puzzle all`. The runner records:
 - SHA-256 of `uv.lock`
 - exact CLI arguments and parsed configuration
 - UTC start time
-- explicit generation settings and episode seed schedules
+- explicit generation settings for each model backend
+- deterministic episode seed schedules for local llama.cpp conditions; the
+  Anthropic logs instead record that the provider API does not support an
+  equivalent sampling seed
 - resolved model repository revision and GGUF SHA-256 for local-model runs
 - a content-addressed snapshot of each puzzle's reachable transition graph,
   observations, valid actions, rewards, goals, solver distances, and policy
@@ -312,9 +315,10 @@ uv run python run_experiment.py \
   --episodes 20 \
   --model-seed 10000 \
   --require-clean \
-  --hardware-note "Vast.ai NVIDIA GPU; CUDA" \
+  --hardware-note "Vast.ai NVIDIA H200 NVL 140GB; CUDA; full GPU offload requested" \
   --output-dir "$FINAL_ROOT/final_qwen2.5_7b_q4km"
 ```
+
 
 Run the matching Qwen2.5-72B experiment. Q4_K_M is a single approximately
 47.4 GB GGUF; an 80 GB GPU is recommended so the model and runtime overhead fit

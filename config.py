@@ -35,7 +35,7 @@ LOCAL_GENERATION_SETTINGS = {
     "mirostat_eta": float(os.getenv("GENERATION_MIROSTAT_ETA", "0.1")),
 }
 
-# Anthropic (for optional API-based baseline)
+# Anthropic stuff (for optional API-based baseline)
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-6")
 ANTHROPIC_MAX_TOKENS = int(os.getenv("ANTHROPIC_MAX_TOKENS", "32"))

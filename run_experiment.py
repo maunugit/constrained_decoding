@@ -18,7 +18,15 @@ from agents.unconstrained import (
     PROMPT_VERSION,
     UnconstrainedAgent,
 )
-from agents.game_loop import run_episode, EpisodeResult
+from agents.game_loop import (
+    FEEDBACK_ILLEGAL,
+    FEEDBACK_PARSE_FAILURE,
+    FEEDBACK_VERSION,
+    run_episode,
+    EpisodeResult,
+)
+from agents.prompting import PROMPT_VARIANTS, prompt_variant_metadata
+from environment.action_language import describe_action_language
 from environment.puzzle_base import Puzzle
 from environment.benchmark_snapshot import build_puzzle_snapshot
 from environment.puzzles.easy_linear import EasyLinearFlatPuzzle, EasyLinearParamPuzzle
@@ -97,6 +105,9 @@ def resolve_puzzle_selection(selection: str) -> list[Puzzle]:
         names = PUZZLE_FAMILIES[selection]
     elif selection in PUZZLE_REGISTRY:
         names = (selection,)
+    elif selection == "all_flat":
+        # Experiment 2 Stage 1: the five flat renderings only.
+        names = tuple(name for name in PUZZLE_REGISTRY if name.endswith("_flat"))
     else:
         raise ValueError(f"Unknown puzzle or family: {selection!r}")
     return [PUZZLE_REGISTRY[name]() for name in names]
@@ -145,11 +156,25 @@ def benchmark_metadata(puzzle: Puzzle) -> dict:
     }
 
 
-def prompt_metadata() -> dict:
+def prompt_metadata(prompt_variant: str = "exp1") -> dict:
     """Return prompt/parser metadata that should be stored with every experiment."""
+    variant_meta = {}
+    if prompt_variant != "exp1":
+        # Experiment 2: record the variant, its template, and the feedback rules.
+        variant_meta = {
+            **prompt_variant_metadata(prompt_variant),
+            "environment_feedback": {
+                "enabled": True,
+                "version": FEEDBACK_VERSION,
+                "after_parse_failure": FEEDBACK_PARSE_FAILURE,
+                "after_illegal_action": FEEDBACK_ILLEGAL,
+                "placement": "appended_to_next_observation_shown_to_agent",
+            },
+        }
     return {
         "prompt_version": PROMPT_VERSION,
         "prompt_template": PROMPT_TEMPLATE,
+        **variant_meta,
         "history_window": HISTORY_WINDOW,
         "parser_version": PARSER_VERSION,
         "parser_strategy": [
@@ -315,6 +340,7 @@ def run_condition(
     max_steps: int,
     condition_metadata: dict | None = None,
     episode_seeds: list[int] | None = None,
+    env_feedback: bool = False,
 ) -> dict:
     """Run all episodes for one condition (agent type)."""
     print(f"\n{'='*60}")
@@ -337,6 +363,7 @@ def run_condition(
             puzzle,
             max_steps=max_steps,
             seed=episode_seed,
+            env_feedback=env_feedback,
         )
         elapsed = time.time() - t0
 
@@ -419,7 +446,7 @@ def main():
     parser.add_argument("--episodes", type=int, default=20, help="Number of episodes per condition")
     parser.add_argument("--max-steps", type=int, default=MAX_STEPS_PER_EPISODE, help="Max steps per episode")
     parser.add_argument("--puzzle", type=str, default="easy_linear_flat",
-                        choices=puzzle_names + puzzle_families + ["all"],
+                        choices=puzzle_names + puzzle_families + ["all", "all_flat"],
                         help=(
                             "Puzzle or matched family to run (default: "
                             "easy_linear_flat). Use 'all' for every puzzle."
@@ -454,6 +481,16 @@ def main():
         type=Path,
         default=None,
         help="Optional manifest path (default: <output-dir>/run_manifest_<run-id>.json)",
+    )
+    parser.add_argument(
+        "--prompt-variant",
+        choices=PROMPT_VARIANTS,
+        default="exp1",
+        help=(
+            "exp1 = Experiment 1 prompt (default). Experiment 2 (all with environment "
+            "feedback): L0 = current valid actions; L1 = all actions in the puzzle; "
+            "L2 = action format only"
+        ),
     )
     parser.add_argument(
         "--require-clean",
@@ -492,8 +529,13 @@ def main():
     if manifest_path.exists():
         raise SystemExit(f"Refusing to overwrite existing run manifest: {manifest_path}")
 
+    # seed schedule for n episodes
     model_episode_seeds = build_episode_seed_schedule(args.model_seed, args.episodes)
     random_episode_seeds = build_episode_seed_schedule(args.random_seed, args.episodes)
+
+    env_feedback = args.prompt_variant != "exp1"
+    if args.random_only and args.prompt_variant != "exp1":
+        raise SystemExit("--prompt-variant applies to model conditions, not --random-only")
 
     llm = None
     model_artifact = None
@@ -515,9 +557,10 @@ def main():
             assert llm is not None
             # Every model-backed condition receives the same episode seed
             # schedule. Only the decoding constraint scope changes.
-            unconstrained_agent = UnconstrainedAgent(llm)
-            canonical_choice_agent = ChoiceAgent(llm, scope="canonical")
-            state_valid_choice_agent = ChoiceAgent(llm, scope="state_valid")
+            variant = args.prompt_variant
+            unconstrained_agent = UnconstrainedAgent(llm, prompt_variant=variant)
+            canonical_choice_agent = ChoiceAgent(llm, scope="canonical", prompt_variant=variant)
+            state_valid_choice_agent = ChoiceAgent(llm, scope="state_valid", prompt_variant=variant)
 
             results.append(run_condition(
                 unconstrained_agent,
@@ -532,6 +575,7 @@ def main():
                     "guarantees_state_legality": False,
                 },
                 episode_seeds=model_episode_seeds,
+                env_feedback=env_feedback,
             ))
             results.append(run_condition(
                 canonical_choice_agent,
@@ -546,6 +590,7 @@ def main():
                     "guarantees_state_legality": False,
                 },
                 episode_seeds=model_episode_seeds,
+                env_feedback=env_feedback,
             ))
             results.append(run_condition(
                 state_valid_choice_agent,
@@ -560,6 +605,7 @@ def main():
                     "guarantees_state_legality": True,
                 },
                 episode_seeds=model_episode_seeds,
+                env_feedback=env_feedback,
             ))
 
         if args.include_random or args.random_only:
@@ -654,7 +700,19 @@ def main():
             "puzzle_fingerprint_sha256": puzzle_snapshot["fingerprint_sha256"],
             "puzzle_snapshot": puzzle_snapshot,
             "provenance": provenance,
-            **prompt_metadata(),
+            **prompt_metadata(args.prompt_variant),
+            **(
+                {
+                    "experiment": "experiment_2",
+                    "action_grammar": describe_action_language(puzzle.get_action_space()),
+                    "sampler_reseeding": (
+                        "llama-cpp-python 0.3.16 re-seeds the sampler at every generation "
+                        "call from a deterministic chain started by the episode seed"
+                    ),
+                }
+                if args.prompt_variant != "exp1"
+                else {}
+            ),
             **runtime_meta,
             "results": results,
         }
@@ -692,6 +750,7 @@ def main():
             ]
         ),
         "puzzles": [puzzle.name for puzzle in puzzles],
+        "prompt_variant": args.prompt_variant,
         "provenance": provenance,
         "model_artifact": model_artifact,
         "log_files": [

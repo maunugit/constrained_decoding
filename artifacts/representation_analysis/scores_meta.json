@@ -1,0 +1,19 @@
+{
+  "model": {
+    "repo": "bartowski/Qwen2.5-7B-Instruct-GGUF",
+    "file": "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+    "revision": "8911e8a47f92bac19d6f5c64a2e2095bd2f7d031",
+    "sha256": "65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423"
+  },
+  "model_path": "models/Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+  "sha256_verified": true,
+  "llama_cpp_python": "0.3.16",
+  "n_ctx": 2048,
+  "chat_template": "GGUF tokenizer.chat_template via Jinja2ChatFormatter (single user message)",
+  "scoring": "log P(action tokens) + log P(any end-of-generation token), temperature 1, no truncation",
+  "prompt_counts": {
+    "representation": 1160,
+    "hard_planning": 16,
+    "history_swap": 1152
+  }
+}

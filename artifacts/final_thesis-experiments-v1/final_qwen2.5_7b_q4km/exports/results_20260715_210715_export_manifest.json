@@ -1,0 +1,55 @@
+{
+  "schema_version": "result_export_manifest_v1",
+  "created_at_utc": "2026-07-15T18:07:15.164001Z",
+  "selection_mode": "run_manifest",
+  "source_run_manifest": "../run_manifest_20260715T074942Z_6faa56ac.json",
+  "source_run_manifest_sha256": "97766b66fcf7c8b1113cc43b9c1542eba6717be6672813d7ad544897b9fd628c",
+  "source_logs": [
+    {
+      "path": "../experiment_20260715T074942Z_6faa56ac_easy_linear_flat.json",
+      "sha256": "ddf166a9e4f345045b520d7fa5c10446cc4f8199e8cc05607c503dcf59f5720e"
+    },
+    {
+      "path": "../experiment_20260715T074942Z_6faa56ac_easy_linear_param.json",
+      "sha256": "df1f22fd38955946e1764ff1e52492cd6990c798258a370ed9eaf24ac05431e4"
+    },
+    {
+      "path": "../experiment_20260715T074942Z_6faa56ac_medium_branching_flat.json",
+      "sha256": "1ad717edb953fef7b09d59e214d95af5f81f7c80b87472fbba38d014c3612d79"
+    },
+    {
+      "path": "../experiment_20260715T074942Z_6faa56ac_medium_branching_param.json",
+      "sha256": "2a518e32713dae8722133d3b99f970076e433c57023ae97aab42279a9b84cc5d"
+    },
+    {
+      "path": "../experiment_20260715T074942Z_6faa56ac_medium_backtracking_flat.json",
+      "sha256": "56ecf77160312597b62ddbb9fe5487f925a984432ae1b2b79f6429f9af40098c"
+    },
+    {
+      "path": "../experiment_20260715T074942Z_6faa56ac_medium_backtracking_param.json",
+      "sha256": "323b855e45457c12b828448086e5ee61afd3b0b1c87894260e41cd0a707f0668"
+    },
+    {
+      "path": "../experiment_20260715T074942Z_6faa56ac_moderate_legality_flat.json",
+      "sha256": "6e390f136a05180c71db2d86e481073ab36bd2ff0b66f965cbc8b1bbab18e71d"
+    },
+    {
+      "path": "../experiment_20260715T074942Z_6faa56ac_moderate_legality_param.json",
+      "sha256": "723dd1977f42898f9445e25366ebec02142e99d24a1fb8646957c0362b9ab3b2"
+    },
+    {
+      "path": "../experiment_20260715T074942Z_6faa56ac_hard_planning_flat.json",
+      "sha256": "837e2de5c1789ab1a12334e3be1c6424a2c3a14a41747ba062e553953ea665e8"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "results_20260715_210715.csv",
+      "sha256": "8575e18e16a2561f2abfde0a1d4257016cb326f025f7822584aedbe775db57fa"
+    },
+    {
+      "path": "results_20260715_210715.md",
+      "sha256": "ac4faa5f378786dfc0113c11ee5a3a59e9c23d928352767230aef2284e7d7ed8"
+    }
+  ]
+}

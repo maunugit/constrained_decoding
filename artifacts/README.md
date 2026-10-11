@@ -16,7 +16,21 @@ final_<model_or_experiment>/
     results_<timestamp>_export_manifest.json
 ```
 
-Generate it from a clean committed worktree with `run_experiment.py
---require-clean --output-dir artifacts/final_<name>`, then export only through
-the emitted run manifest. Commit the complete directory or publish it unchanged
-as part of the thesis data release.
+Generate final runs from a clean committed worktree, but initially write them
+to a directory outside the Git checkout. For example:
+
+```bash
+export FINAL_ROOT="$HOME/constrained_agents_final_thesis-experiments-v1"
+
+uv run python run_experiment.py \
+  --puzzle all \
+  --episodes 20 \
+  --require-clean \
+  --output-dir "$FINAL_ROOT/final_<name>"
+```
+
+This prevents the first artifact run from making the worktree dirty and causing
+later `--require-clean` runs to refuse to start. Export results only through the
+emitted run manifest. After the run and export are complete, copy the entire
+verified directory into `artifacts/final_<name>/`, then commit it or publish it
+unchanged as part of the thesis data release.

@@ -5,7 +5,7 @@ from enum import Enum
 
 
 class Action(str, Enum):
-    """All possible actions in the environment (flat enum, Phase 1)."""
+    """All possible actions in the environment"""
     MOVE_NORTH = "move_north"
     MOVE_SOUTH = "move_south"
     MOVE_EAST = "move_east"

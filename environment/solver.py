@@ -63,7 +63,7 @@ def solve(puzzle: Puzzle) -> SolverResult:
     1. Forward BFS from initial state to discover all reachable states and transitions.
     2. Backward BFS from goal states to compute distance-to-goal and optimal policy.
     """
-    initial = puzzle.create_initial_state()
+    initial = puzzle.create_initial_state() # create starting point for the puzzle
 
     # --- Phase 1: Forward BFS to discover all reachable states and transitions ---
     # transitions[state_key] = list of (action, next_state_key)
