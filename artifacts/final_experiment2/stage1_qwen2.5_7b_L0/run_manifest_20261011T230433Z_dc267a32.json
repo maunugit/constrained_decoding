@@ -1,0 +1,82 @@
+{
+  "schema_version": "final_run_manifest_v1",
+  "run_id": "20261011T230433Z_dc267a32",
+  "created_at_utc": "2026-10-12T00:37:13.827952Z",
+  "status": "complete",
+  "selection_policy": "exact_files_only",
+  "intended_comparisons": [
+    "unconstrained_vs_canonical_choice",
+    "canonical_choice_vs_state_valid_choice"
+  ],
+  "conditions": [
+    "unconstrained",
+    "canonical_choice",
+    "state_valid_choice"
+  ],
+  "puzzles": [
+    "hard_planning_flat"
+  ],
+  "prompt_variant": "L0",
+  "provenance": {
+    "schema_version": "experiment_provenance_v1",
+    "run_id": "20261011T230433Z_dc267a32",
+    "started_at_utc": "2026-10-11T23:04:33.377972Z",
+    "git": {
+      "commit": "6070cc44d0640f9404b679050f18bf8bb3f4c7a4",
+      "dirty": false,
+      "status_porcelain": []
+    },
+    "dependency_lock": {
+      "path": "uv.lock",
+      "sha256": "dd69e430865cf774878a6de7bd7b83cb8558deee0281b4e51d7053aa39e05f20"
+    },
+    "python": "3.12.13",
+    "argv": [
+      "run_experiment.py",
+      "--prompt-variant",
+      "L0",
+      "--puzzle",
+      "hard_planning_flat",
+      "--episodes",
+      "20",
+      "--model-seed",
+      "10000",
+      "--output-dir",
+      "logs/final_experiment2/stage1_qwen2.5_7b_L0",
+      "--require-clean",
+      "--hardware-note",
+      "MacBook Air M4, 10-core CPU / 8-core GPU, 16 GB, Metal"
+    ],
+    "parsed_arguments": {
+      "episodes": 20,
+      "max_steps": 50,
+      "puzzle": "hard_planning_flat",
+      "include_random": false,
+      "random_only": false,
+      "model_seed": 10000,
+      "random_seed": 123,
+      "hardware_note": "MacBook Air M4, 10-core CPU / 8-core GPU, 16 GB, Metal",
+      "output_dir": "logs/final_experiment2/stage1_qwen2.5_7b_L0",
+      "run_name": null,
+      "manifest": null,
+      "prompt_variant": "L0",
+      "require_clean": true
+    }
+  },
+  "model_artifact": {
+    "source": "local_file",
+    "repository": null,
+    "filename": "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+    "requested_revision": null,
+    "resolved_revision": null,
+    "sha256": "65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423",
+    "size_bytes": 4683074240
+  },
+  "log_files": [
+    {
+      "path": "experiment_20261011T230433Z_dc267a32_hard_planning_flat.json",
+      "puzzle_name": "hard_planning_flat",
+      "sha256": "d028040835fe8f068daec5bf250923d5afcf235783b6687382abf528a39f709a"
+    }
+  ]
+}
