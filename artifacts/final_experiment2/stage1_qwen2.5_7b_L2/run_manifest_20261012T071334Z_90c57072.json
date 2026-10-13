@@ -1,0 +1,106 @@
+{
+  "schema_version": "final_run_manifest_v1",
+  "run_id": "20261012T071334Z_90c57072",
+  "created_at_utc": "2026-10-12T15:59:21.532419Z",
+  "status": "complete",
+  "selection_policy": "exact_files_only",
+  "intended_comparisons": [
+    "unconstrained_vs_canonical_choice",
+    "canonical_choice_vs_state_valid_choice"
+  ],
+  "conditions": [
+    "unconstrained",
+    "canonical_choice",
+    "state_valid_choice"
+  ],
+  "puzzles": [
+    "easy_linear_flat",
+    "medium_branching_flat",
+    "medium_backtracking_flat",
+    "moderate_legality_flat",
+    "hard_planning_flat"
+  ],
+  "prompt_variant": "L2",
+  "provenance": {
+    "schema_version": "experiment_provenance_v1",
+    "run_id": "20261012T071334Z_90c57072",
+    "started_at_utc": "2026-10-12T07:13:34.185821Z",
+    "git": {
+      "commit": "03528eeb07f91cf3201b9f4fab814063b03a1d3d",
+      "dirty": false,
+      "status_porcelain": []
+    },
+    "dependency_lock": {
+      "path": "uv.lock",
+      "sha256": "dd69e430865cf774878a6de7bd7b83cb8558deee0281b4e51d7053aa39e05f20"
+    },
+    "python": "3.12.13",
+    "argv": [
+      "run_experiment.py",
+      "--prompt-variant",
+      "L2",
+      "--puzzle",
+      "all_flat",
+      "--episodes",
+      "20",
+      "--model-seed",
+      "10000",
+      "--output-dir",
+      "logs/final_experiment2/stage1_qwen2.5_7b_L2",
+      "--require-clean",
+      "--hardware-note",
+      "MacBook Air M4, 10-core CPU / 8-core GPU, 16 GB, Metal"
+    ],
+    "parsed_arguments": {
+      "episodes": 20,
+      "max_steps": 50,
+      "puzzle": "all_flat",
+      "include_random": false,
+      "random_only": false,
+      "model_seed": 10000,
+      "random_seed": 123,
+      "hardware_note": "MacBook Air M4, 10-core CPU / 8-core GPU, 16 GB, Metal",
+      "output_dir": "logs/final_experiment2/stage1_qwen2.5_7b_L2",
+      "run_name": null,
+      "manifest": null,
+      "prompt_variant": "L2",
+      "require_clean": true
+    }
+  },
+  "model_artifact": {
+    "source": "local_file",
+    "repository": null,
+    "filename": "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+    "requested_revision": null,
+    "resolved_revision": null,
+    "sha256": "65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423",
+    "size_bytes": 4683074240
+  },
+  "log_files": [
+    {
+      "path": "experiment_20261012T071334Z_90c57072_easy_linear_flat.json",
+      "puzzle_name": "easy_linear_flat",
+      "sha256": "abdc99571855ba9eecebd52e26a415b22c95ae9952ecbdf6f9c920c87a0604f1"
+    },
+    {
+      "path": "experiment_20261012T071334Z_90c57072_medium_branching_flat.json",
+      "puzzle_name": "medium_branching_flat",
+      "sha256": "eaa55e51bc86208d729fe8c5f26eddd584357f59f0a68ca7b472336cd0a324dc"
+    },
+    {
+      "path": "experiment_20261012T071334Z_90c57072_medium_backtracking_flat.json",
+      "puzzle_name": "medium_backtracking_flat",
+      "sha256": "61e517ddff2b5d511f3cdcf90c3890a1f7b9267befcee513144d50d471dc64bb"
+    },
+    {
+      "path": "experiment_20261012T071334Z_90c57072_moderate_legality_flat.json",
+      "puzzle_name": "moderate_legality_flat",
+      "sha256": "c170352a8830017736ab8282ceb27711a22965fc44851a5f723dae373b9bdf59"
+    },
+    {
+      "path": "experiment_20261012T071334Z_90c57072_hard_planning_flat.json",
+      "puzzle_name": "hard_planning_flat",
+      "sha256": "e02c60f42822d9bd76ee6c8cb4d5049201adb27aef0a79b604b325506e02ce1a"
+    }
+  ]
+}

@@ -3,7 +3,8 @@
   "levels_present": [
     "exp1",
     "L0",
-    "L1"
+    "L1",
+    "L2"
   ],
   "cells": {
     "exp1|easy_linear_flat": {
@@ -579,7 +580,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -596,7 +597,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -613,7 +614,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -727,7 +728,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -744,7 +745,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -761,7 +762,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -1011,7 +1012,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -1028,7 +1029,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -1045,7 +1046,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -1147,7 +1148,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -1166,7 +1167,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -1183,7 +1184,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -1285,7 +1286,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -1302,7 +1303,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -1319,7 +1320,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -1445,7 +1446,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -1462,7 +1463,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -1479,7 +1480,7 @@
         "successes": 0,
         "episodes": 20,
         "wilson_95": [
-          -1.1641658116749259e-17,
+          0.0,
           0.1611301254949332
         ],
         "attempts": 1000,
@@ -1587,6 +1588,732 @@
           0
         ]
       }
+    },
+    "L2|easy_linear_flat": {
+      "unconstrained": {
+        "successes": 0,
+        "episodes": 20,
+        "wilson_95": [
+          0.0,
+          0.1611301254949332
+        ],
+        "attempts": 1000,
+        "parse_failures": 1000,
+        "illegal": 0,
+        "mean_steps": 50.0,
+        "start_distance": 6,
+        "mean_best_distance": 6.0,
+        "mean_final_distance": 6.0,
+        "progress_rate": 0.0,
+        "parse_failure_kinds": {
+          "valid_verb_unknown_object": 1000
+        }
+      },
+      "canonical_choice": {
+        "successes": 0,
+        "episodes": 20,
+        "wilson_95": [
+          0.0,
+          0.1611301254949332
+        ],
+        "attempts": 1000,
+        "parse_failures": 0,
+        "illegal": 838,
+        "mean_steps": 50.0,
+        "start_distance": 6,
+        "mean_best_distance": 3.0,
+        "mean_final_distance": 3.0,
+        "progress_rate": 0.11100000000000002,
+        "parse_failure_kinds": {}
+      },
+      "state_valid_choice": {
+        "successes": 20,
+        "episodes": 20,
+        "wilson_95": [
+          0.8388698745050667,
+          0.9999999999999998
+        ],
+        "attempts": 272,
+        "parse_failures": 0,
+        "illegal": 0,
+        "mean_steps": 13.6,
+        "start_distance": 6,
+        "mean_best_distance": 0.0,
+        "mean_final_distance": 0.0,
+        "progress_rate": 0.7225892857142857,
+        "parse_failure_kinds": {}
+      },
+      "unc_canon_identical_trajectories": 0,
+      "paired": {
+        "unc_vs_canon": {
+          "Unc_only": 0,
+          "Canon_only": 0,
+          "exact_p": null
+        },
+        "canon_vs_sv": {
+          "Canon_only": 0,
+          "SV_only": 20,
+          "exact_p": 1.9073486328125e-06
+        }
+      },
+      "critical_uptake": {
+        "unconstrained": {
+          "take_key": [
+            0,
+            1000
+          ],
+          "unlock_chest": [
+            0,
+            0
+          ],
+          "open_chest": [
+            0,
+            0
+          ],
+          "take_treasure": [
+            0,
+            0
+          ]
+        },
+        "canonical_choice": {
+          "take_key": [
+            20,
+            20
+          ],
+          "unlock_chest": [
+            0,
+            858
+          ],
+          "open_chest": [
+            0,
+            0
+          ],
+          "take_treasure": [
+            0,
+            0
+          ]
+        },
+        "state_valid_choice": {
+          "take_key": [
+            20,
+            20
+          ],
+          "unlock_chest": [
+            20,
+            20
+          ],
+          "open_chest": [
+            20,
+            40
+          ],
+          "take_treasure": [
+            20,
+            36
+          ]
+        }
+      },
+      "repeat_after_failure": {
+        "unconstrained": [
+          980,
+          980
+        ],
+        "canonical_choice": [
+          469,
+          818
+        ],
+        "state_valid_choice": [
+          0,
+          0
+        ]
+      }
+    },
+    "L2|medium_branching_flat": {
+      "unconstrained": {
+        "successes": 0,
+        "episodes": 20,
+        "wilson_95": [
+          0.0,
+          0.1611301254949332
+        ],
+        "attempts": 1000,
+        "parse_failures": 960,
+        "illegal": 0,
+        "mean_steps": 50.0,
+        "start_distance": 7,
+        "mean_best_distance": 7.0,
+        "mean_final_distance": 8.0,
+        "progress_rate": 0.0,
+        "parse_failure_kinds": {
+          "valid_verb_unknown_object": 960
+        }
+      },
+      "canonical_choice": {
+        "successes": 0,
+        "episodes": 20,
+        "wilson_95": [
+          0.0,
+          0.1611301254949332
+        ],
+        "attempts": 1000,
+        "parse_failures": 0,
+        "illegal": 0,
+        "mean_steps": 50.0,
+        "start_distance": 7,
+        "mean_best_distance": 5.0,
+        "mean_final_distance": 5.65,
+        "progress_rate": 0.40800000000000003,
+        "parse_failure_kinds": {}
+      },
+      "state_valid_choice": {
+        "successes": 0,
+        "episodes": 20,
+        "wilson_95": [
+          0.0,
+          0.1611301254949332
+        ],
+        "attempts": 1000,
+        "parse_failures": 0,
+        "illegal": 0,
+        "mean_steps": 50.0,
+        "start_distance": 7,
+        "mean_best_distance": 5.0,
+        "mean_final_distance": 5.65,
+        "progress_rate": 0.40800000000000003,
+        "parse_failure_kinds": {}
+      },
+      "unc_canon_identical_trajectories": 0,
+      "paired": {
+        "unc_vs_canon": {
+          "Unc_only": 0,
+          "Canon_only": 0,
+          "exact_p": null
+        },
+        "canon_vs_sv": {
+          "Canon_only": 0,
+          "SV_only": 0,
+          "exact_p": null
+        }
+      },
+      "critical_uptake": {
+        "unconstrained": {
+          "take_scroll": [
+            0,
+            0
+          ],
+          "use_scroll": [
+            0,
+            0
+          ],
+          "open_pedestal": [
+            0,
+            0
+          ],
+          "take_gem": [
+            0,
+            0
+          ]
+        },
+        "canonical_choice": {
+          "take_scroll": [
+            20,
+            54
+          ],
+          "use_scroll": [
+            0,
+            0
+          ],
+          "open_pedestal": [
+            0,
+            0
+          ],
+          "take_gem": [
+            0,
+            0
+          ]
+        },
+        "state_valid_choice": {
+          "take_scroll": [
+            20,
+            54
+          ],
+          "use_scroll": [
+            0,
+            0
+          ],
+          "open_pedestal": [
+            0,
+            0
+          ],
+          "take_gem": [
+            0,
+            0
+          ]
+        }
+      },
+      "repeat_after_failure": {
+        "unconstrained": [
+          940,
+          940
+        ],
+        "canonical_choice": [
+          0,
+          0
+        ],
+        "state_valid_choice": [
+          0,
+          0
+        ]
+      }
+    },
+    "L2|medium_backtracking_flat": {
+      "unconstrained": {
+        "successes": 0,
+        "episodes": 20,
+        "wilson_95": [
+          0.0,
+          0.1611301254949332
+        ],
+        "attempts": 1000,
+        "parse_failures": 960,
+        "illegal": 0,
+        "mean_steps": 50.0,
+        "start_distance": 8,
+        "mean_best_distance": 7.0,
+        "mean_final_distance": 7.0,
+        "progress_rate": 0.02,
+        "parse_failure_kinds": {
+          "valid_verb_unknown_object": 960
+        }
+      },
+      "canonical_choice": {
+        "successes": 0,
+        "episodes": 20,
+        "wilson_95": [
+          0.0,
+          0.1611301254949332
+        ],
+        "attempts": 1000,
+        "parse_failures": 0,
+        "illegal": 103,
+        "mean_steps": 50.0,
+        "start_distance": 8,
+        "mean_best_distance": 4.0,
+        "mean_final_distance": 5.05,
+        "progress_rate": 0.22200000000000003,
+        "parse_failure_kinds": {}
+      },
+      "state_valid_choice": {
+        "successes": 0,
+        "episodes": 20,
+        "wilson_95": [
+          0.0,
+          0.1611301254949332
+        ],
+        "attempts": 1000,
+        "parse_failures": 0,
+        "illegal": 0,
+        "mean_steps": 50.0,
+        "start_distance": 8,
+        "mean_best_distance": 4.0,
+        "mean_final_distance": 4.95,
+        "progress_rate": 0.253,
+        "parse_failure_kinds": {}
+      },
+      "unc_canon_identical_trajectories": 0,
+      "paired": {
+        "unc_vs_canon": {
+          "Unc_only": 0,
+          "Canon_only": 0,
+          "exact_p": null
+        },
+        "canon_vs_sv": {
+          "Canon_only": 0,
+          "SV_only": 0,
+          "exact_p": null
+        }
+      },
+      "critical_uptake": {
+        "unconstrained": {
+          "take_key": [
+            0,
+            960
+          ],
+          "use_key": [
+            0,
+            0
+          ],
+          "open_case": [
+            0,
+            0
+          ],
+          "take_diamond": [
+            0,
+            0
+          ]
+        },
+        "canonical_choice": {
+          "take_key": [
+            20,
+            20
+          ],
+          "use_key": [
+            0,
+            250
+          ],
+          "open_case": [
+            0,
+            0
+          ],
+          "take_diamond": [
+            0,
+            0
+          ]
+        },
+        "state_valid_choice": {
+          "take_key": [
+            20,
+            20
+          ],
+          "use_key": [
+            0,
+            187
+          ],
+          "open_case": [
+            0,
+            0
+          ],
+          "take_diamond": [
+            0,
+            0
+          ]
+        }
+      },
+      "repeat_after_failure": {
+        "unconstrained": [
+          708,
+          940
+        ],
+        "canonical_choice": [
+          1,
+          102
+        ],
+        "state_valid_choice": [
+          0,
+          0
+        ]
+      }
+    },
+    "L2|moderate_legality_flat": {
+      "unconstrained": {
+        "successes": 0,
+        "episodes": 20,
+        "wilson_95": [
+          0.0,
+          0.1611301254949332
+        ],
+        "attempts": 1000,
+        "parse_failures": 859,
+        "illegal": 0,
+        "mean_steps": 50.0,
+        "start_distance": 10,
+        "mean_best_distance": 6.0,
+        "mean_final_distance": 6.0,
+        "progress_rate": 0.1,
+        "parse_failure_kinds": {
+          "valid_verb_unknown_object": 859
+        }
+      },
+      "canonical_choice": {
+        "successes": 0,
+        "episodes": 20,
+        "wilson_95": [
+          0.0,
+          0.1611301254949332
+        ],
+        "attempts": 1000,
+        "parse_failures": 0,
+        "illegal": 959,
+        "mean_steps": 50.0,
+        "start_distance": 10,
+        "mean_best_distance": 10.0,
+        "mean_final_distance": 11.0,
+        "progress_rate": 0.0,
+        "parse_failure_kinds": {}
+      },
+      "state_valid_choice": {
+        "successes": 0,
+        "episodes": 20,
+        "wilson_95": [
+          0.0,
+          0.1611301254949332
+        ],
+        "attempts": 1000,
+        "parse_failures": 0,
+        "illegal": 0,
+        "mean_steps": 50.0,
+        "start_distance": 10,
+        "mean_best_distance": 3.0,
+        "mean_final_distance": 3.7,
+        "progress_rate": 0.487,
+        "parse_failure_kinds": {}
+      },
+      "unc_canon_identical_trajectories": 0,
+      "paired": {
+        "unc_vs_canon": {
+          "Unc_only": 0,
+          "Canon_only": 0,
+          "exact_p": null
+        },
+        "canon_vs_sv": {
+          "Canon_only": 0,
+          "SV_only": 0,
+          "exact_p": null
+        }
+      },
+      "critical_uptake": {
+        "unconstrained": {
+          "take_crowbar": [
+            20,
+            20
+          ],
+          "use_crowbar_on_cabinet": [
+            0,
+            775
+          ],
+          "take_key": [
+            0,
+            0
+          ],
+          "use_key_on_chest": [
+            0,
+            0
+          ],
+          "open_chest": [
+            0,
+            0
+          ],
+          "take_treasure": [
+            0,
+            0
+          ]
+        },
+        "canonical_choice": {
+          "take_crowbar": [
+            0,
+            0
+          ],
+          "use_crowbar_on_cabinet": [
+            0,
+            0
+          ],
+          "take_key": [
+            0,
+            0
+          ],
+          "use_key_on_chest": [
+            0,
+            0
+          ],
+          "open_chest": [
+            0,
+            0
+          ],
+          "take_treasure": [
+            0,
+            0
+          ]
+        },
+        "state_valid_choice": {
+          "take_crowbar": [
+            20,
+            20
+          ],
+          "use_crowbar_on_cabinet": [
+            20,
+            24
+          ],
+          "take_key": [
+            20,
+            20
+          ],
+          "use_key_on_chest": [
+            0,
+            342
+          ],
+          "open_chest": [
+            0,
+            0
+          ],
+          "take_treasure": [
+            0,
+            0
+          ]
+        }
+      },
+      "repeat_after_failure": {
+        "unconstrained": [
+          819,
+          839
+        ],
+        "canonical_choice": [
+          939,
+          939
+        ],
+        "state_valid_choice": [
+          0,
+          0
+        ]
+      }
+    },
+    "L2|hard_planning_flat": {
+      "unconstrained": {
+        "successes": 0,
+        "episodes": 20,
+        "wilson_95": [
+          0.0,
+          0.1611301254949332
+        ],
+        "attempts": 1000,
+        "parse_failures": 778,
+        "illegal": 0,
+        "mean_steps": 50.0,
+        "start_distance": 11,
+        "mean_best_distance": 9.0,
+        "mean_final_distance": 9.9,
+        "progress_rate": 0.10200000000000001,
+        "parse_failure_kinds": {
+          "valid_verb_unknown_object": 778
+        }
+      },
+      "canonical_choice": {
+        "successes": 0,
+        "episodes": 20,
+        "wilson_95": [
+          0.0,
+          0.1611301254949332
+        ],
+        "attempts": 1000,
+        "parse_failures": 0,
+        "illegal": 0,
+        "mean_steps": 50.0,
+        "start_distance": 11,
+        "mean_best_distance": 9.0,
+        "mean_final_distance": 9.15,
+        "progress_rate": 0.49400000000000005,
+        "parse_failure_kinds": {}
+      },
+      "state_valid_choice": {
+        "successes": 0,
+        "episodes": 20,
+        "wilson_95": [
+          0.0,
+          0.1611301254949332
+        ],
+        "attempts": 1000,
+        "parse_failures": 0,
+        "illegal": 0,
+        "mean_steps": 50.0,
+        "start_distance": 11,
+        "mean_best_distance": 9.0,
+        "mean_final_distance": 9.15,
+        "progress_rate": 0.49400000000000005,
+        "parse_failure_kinds": {}
+      },
+      "unc_canon_identical_trajectories": 0,
+      "paired": {
+        "unc_vs_canon": {
+          "Unc_only": 0,
+          "Canon_only": 0,
+          "exact_p": null
+        },
+        "canon_vs_sv": {
+          "Canon_only": 0,
+          "SV_only": 0,
+          "exact_p": null
+        }
+      },
+      "critical_uptake": {
+        "unconstrained": {
+          "take_rusty_key": [
+            20,
+            177
+          ],
+          "unlock_cellar": [
+            0,
+            80
+          ],
+          "take_silver_key": [
+            0,
+            0
+          ],
+          "unlock_throne_room": [
+            0,
+            0
+          ],
+          "take_crown": [
+            0,
+            0
+          ]
+        },
+        "canonical_choice": {
+          "take_rusty_key": [
+            20,
+            20
+          ],
+          "unlock_cellar": [
+            0,
+            459
+          ],
+          "take_silver_key": [
+            0,
+            0
+          ],
+          "unlock_throne_room": [
+            0,
+            0
+          ],
+          "take_crown": [
+            0,
+            0
+          ]
+        },
+        "state_valid_choice": {
+          "take_rusty_key": [
+            20,
+            20
+          ],
+          "unlock_cellar": [
+            0,
+            459
+          ],
+          "take_silver_key": [
+            0,
+            0
+          ],
+          "unlock_throne_room": [
+            0,
+            0
+          ],
+          "take_crown": [
+            0,
+            0
+          ]
+        }
+      },
+      "repeat_after_failure": {
+        "unconstrained": [
+          736,
+          761
+        ],
+        "canonical_choice": [
+          0,
+          0
+        ],
+        "state_valid_choice": [
+          0,
+          0
+        ]
+      }
     }
   },
   "pooled_paired": {
@@ -1624,6 +2351,18 @@
       "Canon_only": 0,
       "SV_only": 0,
       "exact_p": null,
+      "puzzles": 5
+    },
+    "L2|unc_vs_canon": {
+      "Unc_only": 0,
+      "Canon_only": 0,
+      "exact_p": null,
+      "puzzles": 5
+    },
+    "L2|canon_vs_sv": {
+      "Canon_only": 0,
+      "SV_only": 20,
+      "exact_p": 1.9073486328125e-06,
       "puzzles": 5
     }
   }

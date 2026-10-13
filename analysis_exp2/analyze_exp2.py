@@ -78,7 +78,7 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     denom = 1 + z * z / n
     centre = p + z * z / (2 * n)
     half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
-    return ((centre - half) / denom, (centre + half) / denom)
+    return (max(0.0, (centre - half) / denom), min(1.0, (centre + half) / denom))
 
 
 def exact_sign_test(a: int, b: int) -> float | None:
@@ -337,37 +337,47 @@ def make_figures(r: dict) -> None:
     fig.tight_layout(rect=(0, 0.07, 1, 1))
     save(fig, "fig07_exp2_success")
 
-    # Figure 8: uptake of the critical 'use' interaction, with vs without the list.
+    # Figure 8: uptake of the critical interaction, one panel per information level.
     rows = [("medium_branching_flat", "use_scroll"), ("moderate_legality_flat", "use_key_on_chest"),
             ("medium_backtracking_flat", "use_key"), ("easy_linear_flat", "unlock_chest"),
             ("hard_planning_flat", "unlock_cellar")]
-    series = [("exp1", "unconstrained", "With list (Exp. 1)", INK_2, "")]
+    panels = [("exp1", [("unconstrained", "All conditions", INK_2, "")])]
     for lv in [x for x in levels if x != "exp1"]:
-        series += [(lv, "unconstrained", f"{lv} Unconstrained", BLUE, ""),
-                   (lv, "state_valid_choice", f"{lv} State-valid", AQUA, "....")]
-    fig, ax = plt.subplots(figsize=(TEXT_WIDTH_IN, 2.9))
-    width = 0.8 / len(series)
-    for i, (pz, action) in enumerate(rows):
-        for j, (lv, cond, label, color, hatch) in enumerate(series):
-            m = r["cells"].get(f"{lv}|{pz}")
-            if not m:
-                continue
-            chosen, offered = m["critical_uptake"][cond][action]
-            share = chosen / offered if offered else 0.0
-            y = i + (j - (len(series) - 1) / 2) * width
-            ax.barh(y, share, height=width * 0.9, color=color, hatch=hatch, edgecolor=SURFACE,
-                    linewidth=0.6, label=label if i == 0 else None)
-            ax.text(share + 0.01, y, f"{chosen}/{offered}", va="center", fontsize=6.6, color=INK)
-    ax.set_yticks(range(len(rows)), [f"{a}\n({short[p]})" for p, a in rows], fontsize=7.6)
-    ax.invert_yaxis()
-    ax.set_xlim(0, 1.0)
-    ax.xaxis.set_major_formatter(__import__("matplotlib").ticker.PercentFormatter(1.0, decimals=0))
-    ax.set_xlabel("Share of steps where the action was possible and the model chose it")
-    ax.xaxis.grid(True, color=GRID, linewidth=0.6)
-    ax.set_axisbelow(True)
-    ax.spines["left"].set_visible(False)
-    ax.tick_params(axis="y", length=0)
-    ax.legend(loc="lower right", fontsize=7.4)
+        panels.append((lv, [("unconstrained", "Unconstrained", BLUE, ""),
+                            ("state_valid_choice", "State-valid", AQUA, "....")]))
+    fig, axes = plt.subplots(1, len(panels), figsize=(TEXT_WIDTH_IN, 3.3), sharey=True)
+    axes = [axes] if len(panels) == 1 else list(axes)
+    for ax, (lv, series) in zip(axes, panels):
+        width = 0.7 / len(series)
+        for i, (pz, action) in enumerate(rows):
+            for j, (cond, label, color, hatch) in enumerate(series):
+                m = r["cells"].get(f"{lv}|{pz}")
+                if not m:
+                    continue
+                chosen, offered = m["critical_uptake"][cond][action]
+                share = chosen / offered if offered else 0.0
+                y = i + (j - (len(series) - 1) / 2) * width
+                ax.barh(y, share, height=width * 0.9, color=color, hatch=hatch, edgecolor=SURFACE,
+                        linewidth=0.6, label=label if i == 0 else None)
+                txt = f"{chosen}/{offered}" if offered else "state never reached"
+                ax.text(min(share, 0.62) + 0.03, y, txt, va="center", fontsize=6.2,
+                        color=INK if offered else INK_3)
+        title = "With valid-action list\n(Exp. 1)" if lv == "exp1" else LEVEL_LABEL[lv].split(" + ")[0].replace(": ", ":\n")
+        ax.set_title(title, fontsize=8)
+        ax.set_xlim(0, 1.0)
+        ax.set_xticks([0, 0.5, 1])
+        ax.xaxis.set_major_formatter(__import__("matplotlib").ticker.PercentFormatter(1.0, decimals=0))
+        ax.tick_params(axis="x", labelsize=7)
+        ax.xaxis.grid(True, color=GRID, linewidth=0.6)
+        ax.set_axisbelow(True)
+        ax.spines["left"].set_visible(False)
+        ax.tick_params(axis="y", length=0)
+        if len(series) > 1:
+            ax.legend(loc="lower right", fontsize=6.6, handlelength=1.6)
+    axes[0].set_yticks(range(len(rows)), [f"{a}\n({short[p]})" for p, a in rows], fontsize=7.2)
+    axes[0].invert_yaxis()
+    fig.supxlabel("Share of steps where the action was possible and the model chose it", fontsize=8,
+                  color=INK_2)
     fig.tight_layout()
     save(fig, "fig08_exp2_critical_actions")
 
