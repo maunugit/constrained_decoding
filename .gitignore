@@ -37,6 +37,11 @@ legacy/
 # Personal thesis drafts (kept locally, not part of the experiment code)
 current_thesis_status.md
 thesis_*.md
+/thesis_*.docx
+
+# Local seminar figures and notes
+/figures/slides/
+/seminaari_muistiinpanot.md
 
 # Local snapshot copy of the repository (duplicates git tag thesis-experiments-v1)
 constrained_agents_thesis_v1/
